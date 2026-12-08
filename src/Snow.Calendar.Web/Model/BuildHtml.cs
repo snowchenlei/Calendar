@@ -1,8 +1,8 @@
-﻿using System.Text;
+﻿using System.Net;
+using System.Text;
 using Snow.Calendar.Common;
 using Snow.Calendar.Common.Model;
 using Snow.Calendar.Common.Service;
-using Snow.Calendar.Web.Common;
 
 namespace Snow.Calendar.Web.Model
 {
@@ -34,17 +34,6 @@ namespace Snow.Calendar.Web.Model
         private readonly Resource _resource;
         private readonly IDateHelper _dateHelper;
         private readonly ICalendarService _calendarService;
-
-        //private readonly Dictionary<DayOfWeek, string> OneWeek = new Dictionary<DayOfWeek, string>()
-        //{
-        //    [DayOfWeek.Monday] = "星期一",
-        //    [DayOfWeek.Tuesday] = "星期二",
-        //    [DayOfWeek.Wednesday] = "星期三",
-        //    [DayOfWeek.Thursday] = "星期四",
-        //    [DayOfWeek.Friday] = "星期五",
-        //    [DayOfWeek.Saturday] = "星期六",
-        //    [DayOfWeek.Sunday] = "星期日",
-        //};
 
         public BuildHtml(
             Resource resource,
@@ -115,8 +104,7 @@ namespace Snow.Calendar.Web.Model
                 sbHtml.Append(
                     "<div style='display:inline-block;position:absolute;top:50%;width:100%;margin-top:-22px;left:0;'>");
                 sbHtml.Append("<div class='number'>" + canlendarDay.CurrentDay + "</div>");
-                //sbHtml.AppendFormat("<div class='lnumber'>{0}</div>", canlendarDay.LunarDayText);
-                sbHtml.AppendFormat(canlendarDay.LunarDayText);
+                sbHtml.Append(canlendarDay.LunarDayText);
                 sbHtml.Append("</div></a></td>");
                 if (current == _resource.OneWeek.Last().Key)
                 {
@@ -148,35 +136,29 @@ namespace Snow.Calendar.Web.Model
         /// </summary>
         /// <param name="calendarDate"></param>
         /// <returns></returns>
-        private string GetSubhead(CalendarDate calendarDate)
+        private static string GetSubhead(CalendarDate calendarDate)
         {
-            string subhead = String.Empty;
             if (!String.IsNullOrEmpty(calendarDate.CalendarDay.SolarTerm))
             {
-                subhead = "<div class='lnumber' style='color:#BC5016;'>" + calendarDate.CalendarDay.SolarTerm + "</div>";
+                return $"<div class='lnumber' style='color:#BC5016;'>{WebUtility.HtmlEncode(calendarDate.CalendarDay.SolarTerm)}</div>";
             }
-            //else if (!String.IsNullOrEmpty(calendarDate.CalendarDay.Holiday))
-            else if (!String.IsNullOrEmpty(calendarDate.CalendarDay.LunarHoliday.Key))
+            if (!String.IsNullOrEmpty(calendarDate.CalendarDay.LunarHoliday.Key))
             {
-                subhead = $"<div class='lnumber txtOver' style='color:#BC5016;' title='{calendarDate.CalendarDay.LunarHoliday.Value}'>{calendarDate.CalendarDay.LunarHoliday.Key}</div>";
+                return $"<div class='lnumber txtOver' style='color:#BC5016;' title='{WebUtility.HtmlEncode(calendarDate.CalendarDay.LunarHoliday.Value)}'>{WebUtility.HtmlEncode(calendarDate.CalendarDay.LunarHoliday.Key)}</div>";
             }
-            else if (!String.IsNullOrEmpty(calendarDate.CalendarDay.SolarHoliday.Key))
+            if (!String.IsNullOrEmpty(calendarDate.CalendarDay.SolarHoliday.Key))
             {
-                subhead = $"<div class='lnumber txtOver' style='color:#BC5016;' title='{calendarDate.CalendarDay.SolarHoliday.Value}'>{calendarDate.CalendarDay.SolarHoliday.Key}</div>";
+                return $"<div class='lnumber txtOver' style='color:#BC5016;' title='{WebUtility.HtmlEncode(calendarDate.CalendarDay.SolarHoliday.Value)}'>{WebUtility.HtmlEncode(calendarDate.CalendarDay.SolarHoliday.Key)}</div>";
             }
-            else if (!String.IsNullOrEmpty(calendarDate.CalendarDay.WeekDayHoliday))
+            if (!String.IsNullOrEmpty(calendarDate.CalendarDay.WeekDayHoliday))
             {
-                subhead = $"<div class='lnumber txtOver' style='color:#BC5016;' title='{calendarDate.CalendarDay.WeekDayHoliday}'>{calendarDate.CalendarDay.WeekDayHoliday}</div>";
+                return $"<div class='lnumber txtOver' style='color:#BC5016;' title='{WebUtility.HtmlEncode(calendarDate.CalendarDay.WeekDayHoliday)}'>{WebUtility.HtmlEncode(calendarDate.CalendarDay.WeekDayHoliday)}</div>";
             }
-            else if (calendarDate.CalendarDay.LunarDay == 1)
+            if (calendarDate.CalendarDay.LunarDay == 1)
             {
-                subhead = "<div class='lnumber'>" + calendarDate.CalendarMonth.LunarMonthText + "</div>";
+                return $"<div class='lnumber'>{WebUtility.HtmlEncode(calendarDate.CalendarMonth.LunarMonthText)}</div>";
             }
-            else
-            {
-                subhead = "<div class='lnumber'>" + calendarDate.CalendarDay.LunarDayText + "</div>";
-            }
-            return subhead;
+            return $"<div class='lnumber'>{WebUtility.HtmlEncode(calendarDate.CalendarDay.LunarDayText)}</div>";
         }
     }
 }

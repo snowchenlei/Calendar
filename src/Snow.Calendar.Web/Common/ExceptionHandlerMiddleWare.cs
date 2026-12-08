@@ -1,5 +1,4 @@
-﻿using Snow.Calendar.Web.Model;
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using System.Xml.Serialization;
 using Snow.Calendar.Common;
@@ -14,11 +13,13 @@ namespace Snow.Calendar.Web.Common
     {
         private readonly ILogger<ExceptionHandlerMiddleWare> logger;
         private readonly RequestDelegate next;
+        private readonly IHostEnvironment environment;
 
-        public ExceptionHandlerMiddleWare(RequestDelegate next, ILogger<ExceptionHandlerMiddleWare> logger)
+        public ExceptionHandlerMiddleWare(RequestDelegate next, ILogger<ExceptionHandlerMiddleWare> logger, IHostEnvironment environment)
         {
             this.next = next;
             this.logger = logger;
+            this.environment = environment;
         }
 
         public async Task Invoke(HttpContext context)
@@ -42,23 +43,31 @@ namespace Snow.Calendar.Web.Common
         private async Task WriteExceptionAsync(HttpContext context, Exception exception)
         {
             //记录日志
-            logger.LogError(exception, "发生异常：" + exception.Message);
+            logger.LogError(exception, "发生异常：{Message}", exception.Message);
 
-            //返回友好的提示
             var response = context.Response;
-
-            //状态码
-            if (exception is UserFriendlyException)
-                response.StatusCode = (int)HttpStatusCode.BadRequest;
-
-            response.ContentType = context.Request.Headers["Accept"];
-
-            if (response.ContentType?.ToLower() == "application/xml")
+            if (response.HasStarted)
             {
+                return;
+            }
+
+            bool isUserFriendly = exception is UserFriendlyException;
+            response.StatusCode = isUserFriendly
+                ? (int)HttpStatusCode.BadRequest
+                : (int)HttpStatusCode.InternalServerError;
+
+            string message = isUserFriendly || environment.IsDevelopment()
+                ? exception.GetBaseException().Message
+                : "服务器内部错误";
+
+            string? accept = context.Request.Headers["Accept"];
+            if (string.Equals(accept, "application/xml", StringComparison.OrdinalIgnoreCase))
+            {
+                response.ContentType = "application/xml";
                 await response.WriteAsync(Object2XmlString(new Response()
                 {
                     Code = 0,
-                    Message = exception.GetBaseException().Message
+                    Message = message
                 })).ConfigureAwait(false);
             }
             else
@@ -67,7 +76,7 @@ namespace Snow.Calendar.Web.Common
                 await response.WriteAsync(JsonSerializer.Serialize(new Response()
                 {
                     Code = 0,
-                    Message = exception.GetBaseException().Message
+                    Message = message
                 })).ConfigureAwait(false);
             }
         }

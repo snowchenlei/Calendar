@@ -1,5 +1,5 @@
-﻿using Snow.Calendar.Common.Model;
-using Snow.Calendar.Web.Common;
+﻿using Snow.Calendar.Common;
+using Snow.Calendar.Common.Model;
 using tyme.festival;
 using tyme.holiday;
 using tyme.lunar;

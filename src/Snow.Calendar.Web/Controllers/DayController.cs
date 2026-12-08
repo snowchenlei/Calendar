@@ -1,11 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Snow.Calendar.Common;
 using Snow.Calendar.Common.Extension;
 using Snow.Calendar.Common.Model;
 using Snow.Calendar.Common.Service;
-using Snow.Calendar.Web.Common;
-using Snow.Calendar.Web.Model;
 
 namespace Snow.Calendar.Web.Controllers
 {
@@ -44,7 +41,7 @@ namespace Snow.Calendar.Web.Controllers
          ProducesResponseType(typeof(Response<IEnumerable<CalendarDate>>), 200)]
         public IActionResult Days(string day)
         {
-            DateTime[] days = day.ConvertTo(Convert.ToDateTime);
+            DateTime[] days = day.ConvertTo(Convert.ToDateTime, maxCount: 366);
             return Ok(new Response<IEnumerable<CalendarDate>>()
             {
                 Code = 1,
@@ -58,7 +55,7 @@ namespace Snow.Calendar.Web.Controllers
         /// </summary>
         /// <remarks>
         /// 请求示例：
-        /// Get /api/day/months?day=2018-08-23,2018-09-24
+        /// Get /api/day/months?month=2018-08-23,2018-09-24
         /// </remarks>
         /// <param name="month">,分割的时间串</param>
         /// <response code="200">获取成功</response>
@@ -67,13 +64,8 @@ namespace Snow.Calendar.Web.Controllers
          ProducesResponseType(typeof(Response<IEnumerable<CalendarDate>>), 200)]
         public IActionResult Months(string month)
         {
-            DateTime[] months = month.ConvertTo(Convert.ToDateTime);
-
-            List<DateTime> days = new List<DateTime>();
-            foreach (DateTime m in months)
-            {
-                days.AddRange(_dateHelper.GetDatesByMonth(m.Year, m.Month));
-            }
+            DateTime[] months = month.ConvertTo(Convert.ToDateTime, maxCount: 24);
+            IEnumerable<DateTime> days = _dateHelper.GetDatesByMonths(months);
             return Ok(new Response<IEnumerable<CalendarDate>>()
             {
                 Code = 1,

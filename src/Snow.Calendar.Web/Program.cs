@@ -12,7 +12,6 @@ builder.Services.AddSingleton<IFileProvider>(new PhysicalFileProvider(Directory.
 builder.Services.AddTransient<Resource, DynamicResource>();
 builder.Services.AddTransient<ChineseCalendarInfo>();
 builder.Services.AddTransient<IDateHelper, DateHelper>();
-builder.Services.AddTransient<SolarTerm>();
 builder.Services.AddTransient<IDayHelper, DayHelper>();
 builder.Services.AddTransient<IBuildHtml, BuildHtml>();
 builder.Services.AddTransient<ICalendarService, CalendarService>();
@@ -58,6 +57,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseMiddleware<ExceptionHandlerMiddleWare>();
+
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
@@ -67,11 +68,14 @@ app.UseAuthorization();
 
 #region Swagger
 
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+if (app.Environment.IsDevelopment())
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Calendar API V1");
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Calendar API V1");
+    });
+}
 
 #endregion Swagger
 

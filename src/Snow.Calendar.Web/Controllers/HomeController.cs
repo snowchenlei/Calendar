@@ -1,9 +1,7 @@
-﻿using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
+﻿using Microsoft.AspNetCore.Mvc;
+using Snow.Calendar.Common;
 using Snow.Calendar.Common.Model;
 using Snow.Calendar.Common.Service;
-using Snow.Calendar.Web.Common;
 using Snow.Calendar.Web.Model;
 
 namespace Snow.Calendar.Web.Controllers
@@ -15,24 +13,16 @@ namespace Snow.Calendar.Web.Controllers
     [Route("api/home")]
     public class HomeController : ControllerBase
     {
-        private readonly ILogger _logger;
         private readonly IBuildHtml _buildHtml;
         private readonly IDateHelper _dateHelper;
         private readonly ICalendarService _calendarService;
 
-        //private readonly DateHelper _dateHelper;
-        private readonly IMemoryCache _memoryCache;
-
         public HomeController(IDateHelper dateHelper,
-            ILogger<HomeController> logger,
             IBuildHtml buildHtml,
-            IMemoryCache memoryCache
-            , ICalendarService calendarService)
+            ICalendarService calendarService)
         {
-            _logger = logger;
             _buildHtml = buildHtml;
             _dateHelper = dateHelper;
-            _memoryCache = memoryCache;
             _calendarService = calendarService;
         }
 
@@ -45,6 +35,11 @@ namespace Snow.Calendar.Web.Controllers
         [HttpGet("content")]
         public object GetContent(int year, int month)
         {
+            if (year is < 1 or > 9999 || month is < 1 or > 12)
+            {
+                throw new UserFriendlyException("非法的年份或月份参数");
+            }
+
             return new
             {
                 Header = _buildHtml.CreateHeader(),
@@ -62,6 +57,11 @@ namespace Snow.Calendar.Web.Controllers
         [HttpGet("day")]
         public object GetDay(int year, int month, int day)
         {
+            if (year is < 1 or > 9999 || month is < 1 or > 12 || day < 1 || day > DateTime.DaysInMonth(year, month))
+            {
+                throw new UserFriendlyException("非法的日期参数");
+            }
+
             DateTime thisDate = new DateTime(year, month, day);
             CalendarDate calendarDate = _calendarService.GetCalendarDate(thisDate);
             string big = calendarDate.CalendarMonth.IsBigMonth ? "大" : "小";

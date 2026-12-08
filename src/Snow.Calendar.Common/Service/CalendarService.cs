@@ -64,6 +64,11 @@ namespace Snow.Calendar.Common.Service
             string daySexagenary = dayCycle.GetName();
             string yearAnimal = yearCycle.EarthBranch.GetZodiac().GetName();
 
+            KeyValuePair<string, string> lunarHoliday = holidayHelper.GetLunarHoliday(lunarDay);
+            KeyValuePair<string, string> solarHoliday = holidayHelper.GetSolarHoliday(dt);
+            string weekDayHoliday = holidayHelper.GetWeekDayHoliday(dt);
+            List<string> holidays = BuildHolidayList(lunarHoliday, solarHoliday, weekDayHoliday);
+
             return new CalendarDate
             {
                 CurrentDate = dt.ToString("D"),
@@ -72,6 +77,7 @@ namespace Snow.Calendar.Common.Service
                 CalendarYear = new CalendarYear
                 {
                     CurrentYear = dt.Year,
+                    DaysOfYear = DateTime.IsLeapYear(dt.Year) ? 366 : 365,
                     LunarYear = lunarYear.Year,
                     LunarYearText = lunarYearText,
                     LunarYearLeapMonth = lunarYear.LeapMonth,
@@ -95,12 +101,14 @@ namespace Snow.Calendar.Common.Service
                 CalendarDay = new CalendarDay
                 {
                     CurrentDay = dt.Day,
+                    DayOfMonth = dt.Day,
                     LunarDay = lunarDay.Day,
                     LunarDayText = lunarDayText,
                     DayType = holidayHelper.GetDayType(dt),
-                    LunarHoliday = holidayHelper.GetLunarHoliday(lunarDay),
-                    SolarHoliday = holidayHelper.GetSolarHoliday(dt),
-                    WeekDayHoliday = holidayHelper.GetWeekDayHoliday(dt),
+                    Holiday = holidays,
+                    LunarHoliday = lunarHoliday,
+                    SolarHoliday = solarHoliday,
+                    WeekDayHoliday = weekDayHoliday,
                     SolarTerm = termDay.DayIndex == 0 ? currentTerm.GetName() : string.Empty,
                     SolarTermDays = $"{currentTerm.GetName()} 第{termDay.DayIndex + 1}天(距\"{nextTerm.GetName()}\"还有{daysToNextTerm}天)",
                     LunarConstellation = constellation.GetStart(lunarDay).ToString(),
@@ -127,6 +135,27 @@ namespace Snow.Calendar.Common.Service
                 chars[i] = num[i] is >= '0' and <= '9' ? ChineseNumber[num[i] - '0'] : num[i];
             }
             return new string(chars);
+        }
+
+        private static List<string> BuildHolidayList(
+            KeyValuePair<string, string> lunarHoliday,
+            KeyValuePair<string, string> solarHoliday,
+            string weekDayHoliday)
+        {
+            List<string> holidays = new List<string>();
+            if (!string.IsNullOrEmpty(lunarHoliday.Value))
+            {
+                holidays.AddRange(lunarHoliday.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            }
+            if (!string.IsNullOrEmpty(solarHoliday.Value))
+            {
+                holidays.AddRange(solarHoliday.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            }
+            if (!string.IsNullOrEmpty(weekDayHoliday))
+            {
+                holidays.Add(weekDayHoliday);
+            }
+            return holidays;
         }
 
         private static int GetLunarWeekOfYear(SolarDay solarDay, LunarYear lunarYear)

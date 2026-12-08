@@ -4,7 +4,7 @@ using tyme.lunar;
 using tyme.sixtycycle;
 using tyme.solar;
 
-namespace Snow.Calendar.Web.Common
+namespace Snow.Calendar.Common
 {
     /// <summary>
     /// 中国日历信息实体类（基于 tyme4net）

@@ -23,6 +23,13 @@ namespace Snow.Calendar.Common.Service
         public abstract IEnumerable<DateTime> GetDatesByMonth(int year, int month);
 
         /// <summary>
+        /// 批量获取多个月份的所有日期
+        /// </summary>
+        /// <param name="months">月份列表</param>
+        /// <returns>所有日期</returns>
+        public abstract IEnumerable<DateTime> GetDatesByMonths(IEnumerable<DateTime> months);
+
+        /// <summary>
         /// 获取年日期
         /// </summary>
         /// <param name="year">年份</param>
@@ -64,6 +71,11 @@ namespace Snow.Calendar.Common.Service
         /// <returns>某年的所有日期</returns>
         public override IEnumerable<DateTime> GetDatesByYear(int year)
         {
+            if (year is < 1 or > 9999)
+            {
+                throw new UserFriendlyException("非法的年份参数");
+            }
+
             List<DateTime> days = new List<DateTime>();
             for (int i = 1; i <= 12; i++)
             {
@@ -81,14 +93,35 @@ namespace Snow.Calendar.Common.Service
         /// <returns>某年某月的所有日期</returns>
         public override IEnumerable<DateTime> GetDatesByMonth(int year, int month)
         {
-            //List<DateTime> days = new List<DateTime>();
+            if (year is < 1 or > 9999 || month is < 1 or > 12)
+            {
+                throw new UserFriendlyException("非法的年份或月份参数");
+            }
+
+            return GetDatesByMonthIterator(year, month);
+        }
+
+        private static IEnumerable<DateTime> GetDatesByMonthIterator(int year, int month)
+        {
             for (int i = 1, max = DateTime.DaysInMonth(year, month); i <= max; i++)
             {
                 yield return new DateTime(year, month, i);
-                //days.Add(new DateTime(year, month, i));
             }
+        }
 
-            //return days;
+        /// <summary>
+        /// 批量获取多个月份的所有日期
+        /// </summary>
+        /// <param name="months">月份列表</param>
+        /// <returns>所有日期</returns>
+        public override IEnumerable<DateTime> GetDatesByMonths(IEnumerable<DateTime> months)
+        {
+            List<DateTime> days = new List<DateTime>();
+            foreach (DateTime m in months)
+            {
+                days.AddRange(GetDatesByMonth(m.Year, m.Month));
+            }
+            return days;
         }
 
         /// <summary>
