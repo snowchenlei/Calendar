@@ -1,6 +1,9 @@
-﻿using System.Globalization;
-using Snow.Calendar.Common.Model;
+﻿using Snow.Calendar.Common.Model;
 using Snow.Calendar.Web.Common;
+using tyme.festival;
+using tyme.holiday;
+using tyme.lunar;
+using tyme.solar;
 
 namespace Snow.Calendar.Common.Service
 {
@@ -27,6 +30,11 @@ namespace Snow.Calendar.Common.Service
         KeyValuePair<string, string> GetLunarHoliday(ChineseCalendarInfo chineseCalendarInfo);
 
         /// <summary>
+        /// 计算中国农历节日（复用已构造的 LunarDay）
+        /// </summary>
+        KeyValuePair<string, string> GetLunarHoliday(LunarDay lunarDay);
+
+        /// <summary>
         /// 按某月第几周第几日计算的节日
         /// </summary>
         string GetWeekDayHoliday(DateTime solarDate);
@@ -39,26 +47,28 @@ namespace Snow.Calendar.Common.Service
     {
         private readonly Resource _resource;
         private readonly IDayHelper _dayHelper;
-        private readonly ChineseLunisolarCalendar _chineseLunisolarCalendar;
 
         public HolidayHelper(
-            Resource resource
-            , IDayHelper dayHelper
-            , ChineseLunisolarCalendar chineseLunisolarCalendar)
+            Resource resource,
+            IDayHelper dayHelper)
         {
             _resource = resource;
             _dayHelper = dayHelper;
-            _chineseLunisolarCalendar = chineseLunisolarCalendar; //new ChineseLunisolarCalendar();
         }
 
         /// <summary>
-        /// 获取日期类型
+        /// 获取日期类型（优先使用 tyme4net 内置法定节假日，未命中时回退本地配置）
         /// </summary>
         /// <param name="day">某个日期</param>
         /// <returns>日期类型</returns>
         public DayType GetDayType(DateTime day)
         {
-            DayOfWeek dayOfWeek = day.DayOfWeek;
+            LegalHoliday? legalHoliday = LegalHoliday.FromYmd(day.Year, day.Month, day.Day);
+            if (legalHoliday != null)
+            {
+                return legalHoliday.IsWork ? DayType.CompensationWork : DayType.Holiday;
+            }
+
             if (IsHoliday(day))
             {
                 return DayType.Holiday;
@@ -67,7 +77,7 @@ namespace Snow.Calendar.Common.Service
             {
                 return DayType.CompensationWork;
             }
-            if (_resource.RestDay.Contains(dayOfWeek))
+            if (_resource.RestDay.Contains(day.DayOfWeek))
             {
                 return DayType.Weekend;
             }
@@ -91,32 +101,33 @@ namespace Snow.Calendar.Common.Service
         /// </summary>
         public KeyValuePair<string, string> GetLunarHoliday(ChineseCalendarInfo chineseCalendarInfo)
         {
-            KeyValuePair<string, string> tempStr = new KeyValuePair<string, string>();// = String.Empty;
-            if (chineseCalendarInfo.IsLeapLunarMonth == false) //闰月不计算节日
+            DateTime dt = chineseCalendarInfo.SolarDate;
+            return GetLunarHoliday(SolarDay.FromYmd(dt.Year, dt.Month, dt.Day).GetLunarDay());
+        }
+
+        /// <summary>
+        /// 计算中国农历节日（优先本地配置，未命中时使用 tyme4net 内置传统节日含除夕）
+        /// </summary>
+        public KeyValuePair<string, string> GetLunarHoliday(LunarDay lunarDay)
+        {
+            LunarMonth lunarMonth = lunarDay.LunarMonth;
+            if (!lunarMonth.IsLeap) // 闰月不计算节日
             {
-                if (_resource.LunarHoliday.Any(l => l.Month == chineseCalendarInfo.LunarMonth
-                                            && l.Day == chineseCalendarInfo.LunarDay))
+                LunarHoliday? configured = _resource.LunarHoliday
+                    .FirstOrDefault(l => l.Month == lunarMonth.Month && l.Day == lunarDay.Day);
+                if (configured != null)
                 {
-                    tempStr = _resource.LunarHoliday.Where(l => l.Month == chineseCalendarInfo.LunarMonth
-                                                        && l.Day == chineseCalendarInfo.LunarDay)
-                        .Select(l => new KeyValuePair<string, string>(l.HolidayName, l.HolidayAll))
-                        .FirstOrDefault();
+                    return new KeyValuePair<string, string>(configured.HolidayName, configured.HolidayAll);
                 }
-                else
+
+                LunarFestival? festival = lunarDay.Festival;
+                if (festival != null)
                 {
-                    //对除夕进行特别处理
-                    if (chineseCalendarInfo.LunarMonth == 12)
-                    {
-                        int i = _chineseLunisolarCalendar
-                            .GetDaysInMonth(chineseCalendarInfo.LunarYear, chineseCalendarInfo.LunarMonth);//计算当年农历12月的总天数
-                        if (chineseCalendarInfo.LunarDay == i) //如果为最后一天
-                        {
-                            tempStr = new KeyValuePair<string, string>("除夕", "除夕");
-                        }
-                    }
+                    string name = festival.GetName();
+                    return new KeyValuePair<string, string>(name, name);
                 }
             }
-            return tempStr;
+            return new KeyValuePair<string, string>();
         }
 
         /// <summary>
@@ -124,7 +135,7 @@ namespace Snow.Calendar.Common.Service
         /// </summary>
         public string GetWeekDayHoliday(DateTime solarDate)
         {
-            string tempStr = String.Empty;
+            string tempStr = string.Empty;
             foreach (WeekHoliday wh in _resource.WeekHoliday)
             {
                 if (_dayHelper.CompareWeekDayHoliday(solarDate, wh.Month, wh.WeekAtMonth, wh.WeekDay))
@@ -137,47 +148,27 @@ namespace Snow.Calendar.Common.Service
         }
 
         /// <summary>
-        /// 是否是法定休息日
+        /// 是否是法定休息日（本地配置兜底）
         /// </summary>
-        /// <param name="day">某个日期</param>
-        /// <returns></returns>
         private bool IsHoliday(DateTime day)
         {
-            int year = day.Year;
-            if (_resource.Holidays.ContainsKey(year))
+            if (_resource.Holidays.TryGetValue(day.Year, out Dictionary<int, int[]>? months)
+                && months.TryGetValue(day.Month, out int[]? days))
             {
-                Dictionary<int, int[]> months = _resource.Holidays[year];
-                int month = day.Month;
-                if (months.ContainsKey(month))
-                {
-                    if (months[month].Contains(day.Day))
-                    {
-                        return true;
-                    }
-                }
+                return days.Contains(day.Day);
             }
             return false;
         }
 
         /// <summary>
-        /// 是否是补班
+        /// 是否是补班（本地配置兜底）
         /// </summary>
-        /// <param name="day">某个日期</param>
-        /// <returns></returns>
         private bool IsCompensationWork(DateTime day)
         {
-            int year = day.Year;
-            if (_resource.Workdays.ContainsKey(year))
+            if (_resource.Workdays.TryGetValue(day.Year, out Dictionary<int, int[]>? months)
+                && months.TryGetValue(day.Month, out int[]? days))
             {
-                Dictionary<int, int[]> months = _resource.Workdays[year];
-                int month = day.Month;
-                if (months.ContainsKey(month))
-                {
-                    if (months[month].Contains(day.Day))
-                    {
-                        return true;
-                    }
-                }
+                return days.Contains(day.Day);
             }
             return false;
         }

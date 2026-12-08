@@ -18,7 +18,7 @@ namespace Snow.Calendar.Web.Controllers
         private readonly ILogger _logger;
         private readonly IBuildHtml _buildHtml;
         private readonly IDateHelper _dateHelper;
-        private readonly ICalendarDateHelper _calendarDateHelper;
+        private readonly ICalendarService _calendarService;
 
         //private readonly DateHelper _dateHelper;
         private readonly IMemoryCache _memoryCache;
@@ -27,13 +27,13 @@ namespace Snow.Calendar.Web.Controllers
             ILogger<HomeController> logger,
             IBuildHtml buildHtml,
             IMemoryCache memoryCache
-            , ICalendarDateHelper calendarDateHelper)
+            , ICalendarService calendarService)
         {
             _logger = logger;
             _buildHtml = buildHtml;
             _dateHelper = dateHelper;
             _memoryCache = memoryCache;
-            _calendarDateHelper = calendarDateHelper;
+            _calendarService = calendarService;
         }
 
         /// <summary>
@@ -63,7 +63,7 @@ namespace Snow.Calendar.Web.Controllers
         public object GetDay(int year, int month, int day)
         {
             DateTime thisDate = new DateTime(year, month, day);
-            CalendarDate calendarDate = _calendarDateHelper.GetCalendarDate(thisDate);
+            CalendarDate calendarDate = _calendarService.GetCalendarDate(thisDate);
             string big = calendarDate.CalendarMonth.IsBigMonth ? "大" : "小";
             return new
             {

@@ -1,275 +1,61 @@
-using System.Text.RegularExpressions;
 using System.Globalization;
-using Snow.Calendar.Common;
+using System.Text.RegularExpressions;
+using tyme.lunar;
+using tyme.sixtycycle;
+using tyme.solar;
 
 namespace Snow.Calendar.Web.Common
 {
     /// <summary>
-    /// ÖĞ¹úÈÕÀúĞÅÏ¢ÊµÌåÀà
-    /// ²Î¿¼ÎÄµµhttp://www.360doc.com/content/14/0904/19/5827448_407075666.shtml
+    /// ä¸­å›½æ—¥å†ä¿¡æ¯å®ä½“ç±»ï¼ˆåŸºäº tyme4netï¼‰
     /// </summary>
     public sealed class ChineseCalendarInfo
     {
-        private DateTime m_SolarDate;
-        private int m_LunarYear, m_LunarMonth;
-        private string? m_LunarYearSexagenary = null, m_LunarYearAnimal = null;
-        private string? m_LunarYearText = null, m_LunarMonthText = null, m_LunarDayText = null;
-        private string? m_SolarWeekText = null, m_SolarConstellation = null, m_SolarBirthStone = null;
-        private static DateTime GanZhiStartDay = new DateTime(1899, 12, 22); //ÆğÊ¼ÈÕ
-        private static DateTime ChineseConstellationReferDay = new DateTime(2007, 9, 11);//28ĞÇËŞ²Î¿¼Öµ,±¾ÈÕÎª½Ç
+        private static readonly GregorianCalendar Gregorian = new();
+        private const string ChineseNumber = "é›¶ä¸€äºŒä¸‰å››äº”å…­ä¸ƒå…«ä¹";
 
-        private static ChineseLunisolarCalendar calendar = new ChineseLunisolarCalendar();
-        private static GregorianCalendar gc = new GregorianCalendar();
+        private static readonly string[] ChineseWeekName =
+        [
+            "æ˜ŸæœŸå¤©", "æ˜ŸæœŸä¸€", "æ˜ŸæœŸäºŒ", "æ˜ŸæœŸä¸‰", "æ˜ŸæœŸå››", "æ˜ŸæœŸäº”", "æ˜ŸæœŸå…­"
+        ];
 
-        /// <summary>
-        /// ¹«ÀúÄê
-        /// </summary>
-        private int _year;
+        private DateTime _solarDate;
+        private SolarTime _solarTime = null!;
+        private SolarDay _solarDay = null!;
+        private LunarDay _lunarDay = null!;
+        private LunarMonth _lunarMonth = null!;
+        private LunarYear _lunarYear = null!;
+        private LunarHour _lunarHour = null!;
 
-        /// <summary>
-        /// ¹«ÀúÔÂ
-        /// </summary>
-        private int _month;
-
-        /// <summary>
-        /// ¹«ÀúÈÕ
-        /// </summary>
-        private int _day;
-
-        #region »ù´¡Êı¾İ
-
-        private static string nStr2 = "³õÊ®Ø¥Ø¦";
-        private const string ChineseNumber = "ÁãÒ»¶şÈıËÄÎåÁùÆß°Ë¾Å";
-
-        /// <summary>
-        /// ÄÉÒôÎåĞĞ
-        /// </summary>
-        private Dictionary<string, string> NaYinFiveElements = new Dictionary<string, string>()
+        public ChineseCalendarInfo()
         {
-            ["¼××Ó"] = "º£ÖĞ½ğ",
-            ["ÒÒ³ó"] = "º£ÖĞ½ğ",
-            ["±ûÒú"] = "Â¯ÖĞ»ğ",
-            ["¶¡Ã®"] = "Â¯ÖĞ»ğ",
-            ["Îì³½"] = "´óÁÖÄ¾",
-            ["¼ºËÈ"] = "´óÁÖÄ¾",
-            ["¸ıÎç"] = "Â·ÅÔÍÁ",
-            ["ĞÁÎ´"] = "Â·ÅÔÍÁ",
-            ["ÈÉÉê"] = "½£·æ½ğ",
-            ["¹ïÓÏ"] = "½£·æ½ğ",
-            ["¼×Ğç"] = "É½Í·»ğ",
-            ["ÒÒº¥"] = "É½Í·»ğ",
-            ["±û×Ó"] = "½§ÏÂË®",
-            ["¶¡³ó"] = "½§ÏÂË®",
-            ["ÎìÒú"] = "³ÇÍ·ÍÁ",
-            ["¼ºÃ®"] = "³ÇÍ·ÍÁ",
-            ["¸ı³½"] = "°×À°½ğ",
-            ["ĞÁËÈ"] = "°×À°½ğ",
-            ["ÈÉÎç"] = "ÑîÁøÄ¾",
-            ["¹ïÎ´"] = "ÑîÁøÄ¾",
-            ["¼×Éê"] = "ÈªÖĞË®",
-            ["ÒÒÓÏ"] = "ÈªÖĞË®",
-            ["±ûĞç"] = "ÎİÉÏÍÁ",
-            ["¶¡º¥"] = "ÎİÉÏÍÁ",
-            ["Îì×Ó"] = "Åüö¨»ğ",
-            ["¼º³ó"] = "Åüö¨»ğ",
-            ["¸ıÒú"] = "ËÉ°ØÄ¾",
-            ["ĞÁÃ®"] = "ËÉ°ØÄ¾",
-            ["ÈÉ³½"] = "³¤Á÷Ë®",
-            ["¹ïËÈ"] = "³¤Á÷Ë®",
-            ["¼×Îç"] = "É³ÖĞ½ğ",
-            ["ÒÒÎ´"] = "É³ÖĞ½ğ",
-            ["±ûÉê"] = "É½ÏÂ»ğ",
-            ["¶¡ÓÏ"] = "É½ÏÂ»ğ",
-            ["ÎìĞç"] = "Æ½µØÄ¾",
-            ["¼ºº¥"] = "Æ½µØÄ¾",
-            ["¸ı×Ó"] = "±ÚÉÏÍÁ",
-            ["ĞÁ³ó"] = "±ÚÉÏÍÁ",
-            ["ÈÉÒú"] = "½ğ²­½ğ",
-            ["¹ïÃ®"] = "½ğ²­½ğ",
-            ["¼×³½"] = "·ğµÆ»ğ",
-            ["ÒÒËÈ"] = "·ğµÆ»ğ",
-            ["±ûÎç"] = "ÌìºÓË®",
-            ["¶¡Î´"] = "ÌìºÓË®",
-            ["ÎìÉê"] = "´óæäÍÁ",
-            ["¼ºÓÏ"] = "´óæäÍÁ",
-            ["¸ıĞç"] = "²å»·½ğ",
-            ["ĞÁº¥"] = "²å»·½ğ",
-            ["ÈÉ×Ó"] = "É£Ö¦Ä¾",
-            ["¹ï³ó"] = "É£Ö¦Ä¾",
-            ["¼×Òú"] = "´óÏªË®",
-            ["ÒÒÃ®"] = "´óÏªË®",
-            ["±û³½"] = "É³ÖĞÍÁ",
-            ["¶¡ËÈ"] = "É³ÖĞÍÁ",
-            ["ÎìÎç"] = "ÌìÉÏ»ğ",
-            ["¼ºÎ´"] = "ÌìÉÏ»ğ",
-            ["¸ıÉê"] = "Ê¯ÁñÄ¾",
-            ["ĞÁÓÏ"] = "Ê¯ÁñÄ¾",
-            ["ÈÉĞç"] = "´óº£Ë®",
-            ["¹ïº¥"] = "´óº£Ë®",
-        };
-
-        /// <summary>
-        /// Ìì¸É
-        /// </summary>
-        private const string CelestialStem = "¼×ÒÒ±û¶¡Îì¼º¸ıĞÁÈÉ¹ï";
-
-        /// <summary>
-        /// µØÖ§
-        /// </summary>
-        private const string TerrestrialBranch = "×Ó³óÒúÃ®³½ËÈÎçÎ´ÉêÓÏĞçº¥";
-
-        private static readonly string[] ChineseWeekName = new string[]
-            { "ĞÇÆÚÌì", "ĞÇÆÚÒ»", "ĞÇÆÚ¶ş", "ĞÇÆÚÈı", "ĞÇÆÚËÄ", "ĞÇÆÚÎå", "ĞÇÆÚÁù" };
-
-        private static readonly string[] ChineseDayName = new string[] {
-            "³õÒ»","³õ¶ş","³õÈı","³õËÄ","³õÎå","³õÁù","³õÆß","³õ°Ë","³õ¾Å","³õÊ®",
-            "Ê®Ò»","Ê®¶ş","Ê®Èı","Ê®ËÄ","Ê®Îå","Ê®Áù","Ê®Æß","Ê®°Ë","Ê®¾Å","¶şÊ®",
-            "Ø¥Ò»","Ø¥¶ş","Ø¥Èı","Ø¥ËÄ","Ø¥Îå","Ø¥Áù","Ø¥Æß","Ø¥°Ë","Ø¥¾Å","ÈıÊ®"};
-
-        private static readonly string[] ChineseMonthName = new string[]
-            { "Õı", "¶ş", "Èı", "ËÄ", "Îå", "Áù", "Æß", "°Ë", "¾Å", "Ê®", "Ê®Ò»", "À°" };
-
-        #endregion »ù´¡Êı¾İ
-
-        #region ¹¹Ôìº¯Êı
-
-        private Resource _resource;
-
-        public ChineseCalendarInfo(Resource resource)
-        {
-            _resource = resource;
+            Init(DateTime.Now);
         }
 
         /// <summary>
-        /// ´ÓÖ¸¶¨µÄÑôÀúÈÕÆÚ´´½¨ÖĞ¹úÈÕÀúĞÅÏ¢ÊµÌåÀà
+        /// ä»æŒ‡å®šçš„é˜³å†æ—¥æœŸåˆ›å»ºä¸­å›½æ—¥å†ä¿¡æ¯å®ä½“ç±»
         /// </summary>
-        /// <param name="date">Ö¸¶¨µÄÑôÀúÈÕÆÚ</param>
-        public ChineseCalendarInfo(DateTime date,
-            Resource resource) : this(resource)
+        /// <param name="date">æŒ‡å®šçš„é˜³å†æ—¥æœŸ</param>
+        public ChineseCalendarInfo(DateTime date)
         {
             Init(date);
         }
 
-        private void LoadFromSolarDate()
-        {
-            m_LunarYearSexagenary = null;
-            m_LunarYearAnimal = null;
-            m_LunarYearText = null;
-            m_LunarMonthText = null;
-            m_LunarDayText = null;
-            m_SolarWeekText = null;
-            m_SolarConstellation = null;
-            m_SolarBirthStone = null;
-
-            m_LunarYear = calendar.GetYear(m_SolarDate);
-            m_LunarMonth = LunarMonth = calendar.GetMonth(m_SolarDate);
-            int leapMonth = calendar.GetLeapMonth(LunarYear);
-
-            if (leapMonth == m_LunarMonth)
-            {
-                IsLeapLunarMonth = true;
-                m_LunarMonth = LunarMonth = m_LunarMonth - 1;
-            }
-            else if (leapMonth > 0 && leapMonth < m_LunarMonth)
-            {
-                m_LunarMonth = LunarMonth = m_LunarMonth - 1;
-            }
-            CalcConstellation(m_SolarDate);
-        }
-
-        #endregion ¹¹Ôìº¯Êı
-
-        #region Ë½ÓĞ·½·¨
-
-        /// <summary>
-        /// ±È½Ïµ±ÌìÊÇ²»ÊÇÖ¸¶¨µÄµÚÖÜ¼¸
-        /// </summary>
-        private bool CompareWeekDayHoliday(DateTime date, int month, int week, int day)
-        {
-            bool ret = false;
-
-            if (date.Month == month) //ÔÂ·İÏàÍ¬
-            {
-                if (ConvertDayOfWeek(date.DayOfWeek) == day) //ĞÇÆÚ¼¸ÏàÍ¬
-                {
-                    //±¾ÔÂµÚÒ»Ìì
-                    DateTime firstDay = date.AddDays(1 - date.Day);
-                    //±¾ÔÂµÚÒ»ÌìÊÇÖÜ¼¸
-                    int weekday = ConvertDayOfWeek(firstDay.DayOfWeek);
-                    //±¾ÔÂµÚÒ»ÖÜÓĞ¼¸Ìì
-                    int firstWeekEndDay = 7 - ConvertDayOfWeek(firstDay.DayOfWeek) + 1;
-
-                    if (weekday > day)
-                    {
-                        if ((week - 1) * 7 + day + firstWeekEndDay == date.Day)
-                        {
-                            ret = true;
-                        }
-                    }
-                    else
-                    {
-                        if (day + firstWeekEndDay + (week - 2) * 7 == date.Day)
-                        {
-                            ret = true;
-                        }
-                    }
-                }
-            }
-
-            return ret;
-        }
-
-        /// <summary>
-        /// ½«ĞÇÆÚ¼¸×ª³ÉÊı×Ö±íÊ¾
-        /// </summary>
-        private int ConvertDayOfWeek(DayOfWeek dayOfWeek)
-        {
-            return (int)dayOfWeek + 1;
-        }
-
-        /// <summary>
-        /// »ñÈ¡±¾ÔÂµÄµÚ¼¸ÖÜ
-        /// </summary>
-        /// <param name="daytime"></param>
-        /// <returns></returns>
-        private static int getWeekNumInMonth(DateTime daytime)
-        {
-            int dayInMonth = daytime.Day;
-            //±¾ÔÂµÚÒ»Ìì
-            DateTime firstDay = daytime.AddDays(1 - daytime.Day);
-            //±¾ÔÂµÚÒ»ÌìÊÇÖÜ¼¸
-            int weekday = (int)firstDay.DayOfWeek == 0 ? 7 : (int)firstDay.DayOfWeek;
-            //±¾ÔÂµÚÒ»ÖÜÓĞ¼¸Ìì
-            int firstWeekEndDay = 7 - (weekday - 1);
-            //µ±Ç°ÈÕÆÚºÍµÚÒ»ÖÜÖ®²î
-            int diffday = dayInMonth - firstWeekEndDay;
-            diffday = diffday > 0 ? diffday : 1;
-            //µ±Ç°ÊÇµÚ¼¸ÖÜ,Èç¹ûÕû³ı7¾Í¼õÒ»Ìì
-            int WeekNumInMonth = ((diffday % 7) == 0
-                                     ? (diffday / 7 - 1)
-                                     : (diffday / 7)) + 1 + (dayInMonth > firstWeekEndDay ? 1 : 0);
-            return WeekNumInMonth;
-        }
-
         private void Init(DateTime date)
         {
-            _year = date.Year;
-            _month = date.Month;
-            _day = date.Day;
-
             _solarDate = date;
-            m_SolarDate = date;
-            LoadFromSolarDate();
+            _solarTime = SolarTime.FromYmdHms(date.Year, date.Month, date.Day, date.Hour, date.Minute, date.Second);
+            _solarDay = _solarTime.SolarDay;
+            _lunarDay = _solarDay.GetLunarDay();
+            _lunarMonth = _lunarDay.LunarMonth;
+            _lunarYear = _lunarMonth.LunarYear;
+            _lunarHour = _solarTime.GetLunarHour();
         }
 
-        #endregion Ë½ÓĞ·½·¨
-
-        #region ÈÕÀúÊôĞÔ
-
-        private DateTime _solarDate;
+        #region æ—¥å†å±æ€§
 
         /// <summary>
-        /// ÑôÀúÈÕÆÚ
+        /// é˜³å†æ—¥æœŸ
         /// </summary>
         public DateTime SolarDate
         {
@@ -286,485 +72,247 @@ namespace Snow.Calendar.Web.Common
         }
 
         /// <summary>
-        /// ĞÇÆÚ¼¸
+        /// æ˜ŸæœŸå‡ 
         /// </summary>
         public DayOfWeek SolarWeek => SolarDate.DayOfWeek;
 
         /// <summary>
-        /// ĞÇÆÚ¼¸
+        /// æ˜ŸæœŸå‡ æ–‡æœ¬
         /// </summary>
         public string SolarWeekText => ChineseWeekName[(int)SolarWeek];
 
         /// <summary>
-        /// ÒõÀúÄê·İ
+        /// é˜´å†å¹´ä»½
         /// </summary>
-        public int LunarYear => calendar.GetYear(SolarDate);
+        public int LunarYear => _lunarYear.Year;
 
         /// <summary>
-        /// Å©ÀúÔÂ´óÔÂĞ¡
+        /// å†œå†å½“æœˆå¤©æ•°
         /// </summary>
-        public bool IsBiglunarMonth
+        public int LunarDaysInMonth => _lunarMonth.DayCount;
+
+        /// <summary>
+        /// å†œå†æœˆå¤§æœˆå°
+        /// </summary>
+        public bool IsBiglunarMonth => _lunarMonth.DayCount == 30;
+
+        /// <summary>
+        /// é˜´å†æœˆä»½ï¼ˆ1-12ï¼‰
+        /// </summary>
+        public int LunarMonth => _lunarMonth.Month;
+
+        /// <summary>
+        /// é˜´å†æœˆä¸­æ—¥æœŸ
+        /// </summary>
+        public int LunarDay => _lunarDay.Day;
+
+        /// <summary>
+        /// æ˜¯å¦é˜³å†é—°å¹´
+        /// </summary>
+        public bool IsLeapYear => DateTime.IsLeapYear(SolarDate.Year);
+
+        /// <summary>
+        /// æ˜¯å¦é˜´å†é—°æœˆ
+        /// </summary>
+        public bool IsLeapLunarMonth => _lunarMonth.IsLeap;
+
+        /// <summary>
+        /// æ˜¯å¦é˜´å†é—°å¹´
+        /// </summary>
+        public bool IsLeapLunarYear => _lunarYear.LeapMonth > 0;
+
+        /// <summary>
+        /// å†œå†å¹´ä¸­ç¬¬å‡ å‘¨
+        /// </summary>
+        public int LunarWeekOfYear
         {
             get
             {
-                int i = calendar.GetDaysInMonth(LunarYear, LunarMonth);
-                return i == 30;
+                SolarDay firstSolarDay = _lunarYear.FirstMonth.FirstDay.GetSolarDay();
+                int offsetDays = _solarDay.Subtract(firstSolarDay);
+                int firstDayOffset = (firstSolarDay.Week.Index + 6) % 7; // Monday = 0
+                return (offsetDays + firstDayOffset) / 7 + 1;
             }
         }
 
         /// <summary>
-        /// ÒõÀúÔÂ·İ
+        /// å…¬å†å¹´ä¸­ç¬¬å‡ å‘¨
         /// </summary>
-        public int LunarMonth { get; private set; }
+        public int WeekOfYear => Gregorian.GetWeekOfYear(SolarDate, CalendarWeekRule.FirstDay, DayOfWeek.Sunday);
 
         /// <summary>
-        /// ÒõÀúÔÂÖĞÈÕÆÚ
+        /// å½“å¹´å†œå†é—°æœˆæœˆä»½ï¼ˆ0 è¡¨ç¤ºæ— é—°æœˆï¼‰
         /// </summary>
-        public int LunarDay => calendar.GetDayOfMonth(SolarDate);
+        public int LunarYearLeapMonth => _lunarYear.LeapMonth;
 
         /// <summary>
-        /// ÊÇ·ñÑôÀúÈòÄê
+        /// å½“å¹´å…¬å†é—°æœˆæœˆä»½
         /// </summary>
-        public bool IsLeapYear => DateTime.IsLeapYear(_year);
+        public int YearLeapMonth => Gregorian.GetLeapMonth(SolarDate.Year);
 
         /// <summary>
-        /// ÊÇ·ñÒõÀúÈòÔÂ
+        /// é˜´å†å¹´å¹²æ”¯
         /// </summary>
-        public bool IsLeapLunarMonth { get; private set; }
+        public string LunarYearSexagenary => _lunarYear.SixtyCycle.GetName();
 
         /// <summary>
-        /// ÊÇ·ñÒõÀúÈòÄê
+        /// é˜´å†æœˆå¹²æ”¯
         /// </summary>
-        public bool IsLeapLunarYear => calendar.IsLeapYear(_year);
+        public string LunarMonthSexagenary => _lunarMonth.SixtyCycle.GetName();
 
         /// <summary>
-        /// Å©ÀúÄêÖĞµÚ¼¸ÖÜ
+        /// é˜´å†æ—¥å¹²æ”¯
         /// </summary>
-        public int LunarWeekOfYear => calendar.GetWeekOfYear(SolarDate, CalendarWeekRule.FirstDay, DayOfWeek.Monday);
+        public string LunarDaySexagenary => _lunarDay.SixtyCycle.GetName();
 
         /// <summary>
-        /// ¹«ÀúÄêÖĞµÚ¼¸ÖÜ
+        /// å°æ—¶å¹²æ”¯
         /// </summary>
-        public int WeekOfYear => gc.GetWeekOfYear(SolarDate, CalendarWeekRule.FirstDay, DayOfWeek.Sunday);
+        public string LunarHourSexagenary => _lunarHour.SixtyCycle.GetName();
 
         /// <summary>
-        /// µ±ÄêÅ©ÀúÈòÔÂÔÂ·İ
+        /// å¹´çº³éŸ³äº”è¡Œ
         /// </summary>
-        public int LunarYearLeapMonth => calendar.GetLeapMonth(LunarYear);
+        public string LunarYearNaYinFiveElements => _lunarYear.SixtyCycle.Sound.GetName();
 
         /// <summary>
-        /// µ±ÄêÈòÔÂÔÂ·İ
+        /// æœˆçº³éŸ³äº”è¡Œ
         /// </summary>
-        public int YearLeapMonth => gc.GetLeapMonth(_year);
+        public string LunarMonthNaYinFiveElements => _lunarMonth.SixtyCycle.Sound.GetName();
 
         /// <summary>
-        /// ÒõÀúÄê¸ÉÖ§
+        /// æ—¥çº³éŸ³äº”è¡Œ
         /// </summary>
-        public string LunarYearSexagenary
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(m_LunarYearSexagenary))
-                {
-                    int y = calendar.GetSexagenaryYear(this.SolarDate) - 1;
-                    m_LunarYearSexagenary = CelestialStem.Substring(y % 10, 1) + TerrestrialBranch.Substring(y % 12, 1);
-                }
-                return m_LunarYearSexagenary;
-            }
-        }
+        public string LunarDayNaYinFiveElements => _lunarDay.SixtyCycle.Sound.GetName();
 
         /// <summary>
-        /// ÒõÀúÔÂ¸ÉÖ§
+        /// æ—¶çº³éŸ³äº”è¡Œ
         /// </summary>
-        public string LunarMonthSexagenary
-        {
-            get
-            {
-                //ÔÂÖ§ÊÇ¹Ì¶¨µÄ
-                int zhiIndex = m_LunarMonth > 10 ? m_LunarMonth - 10 : m_LunarMonth + 2;
-                string zhi = TerrestrialBranch[zhiIndex - 1].ToString();
-
-                int ganIndex = 1;
-                int y = calendar.GetSexagenaryYear(this.SolarDate) - 1;
-                switch (y % 10)
-                {
-                    case 0: //¼×
-                        ganIndex = 3;
-                        break;
-
-                    case 1: //ÒÒ
-                        ganIndex = 5;
-                        break;
-
-                    case 2: //±û
-                        ganIndex = 7;
-                        break;
-
-                    case 3: //¶¡
-                        ganIndex = 9;
-                        break;
-
-                    case 4: //Îì
-                        ganIndex = 1;
-                        break;
-
-                    case 5: //¼º
-                        ganIndex = 3;
-                        break;
-
-                    case 6: //¸ı
-                        ganIndex = 5;
-                        break;
-
-                    case 7: //ĞÁ
-                        ganIndex = 7;
-                        break;
-
-                    case 8: //ÈÉ
-                        ganIndex = 9;
-                        break;
-
-                    case 9: //¹ï
-                        ganIndex = 1;
-                        break;
-                }
-                string gan = CelestialStem[(ganIndex + this.m_LunarMonth - 2) % 10].ToString();
-                //gan = ÄêÖx2 + ÔÂ”µ = ÔÂÖ(³¬ß^10Òªœp10£¬Ö»È¡‚€Î»”µ);
-
-                return gan + zhi;
-            }
-        }
+        public string LunarHourNaYinFiveElements => _lunarHour.SixtyCycle.Sound.GetName();
 
         /// <summary>
-        /// ÒõÀúÈÕ¸ÉÖ§
+        /// ç”Ÿè‚–
         /// </summary>
-        public string LunarDaySexagenary
-        {
-            get
-            {
-                int i, offset;
-                TimeSpan ts = this.SolarDate - GanZhiStartDay;
-                offset = ts.Days;
-                i = offset % 60;
-                return CelestialStem[i % 10] + TerrestrialBranch[i % 12].ToString();
-            }
-        }
+        public string LunarYearAnimal => _lunarYear.SixtyCycle.EarthBranch.GetZodiac().GetName();
 
         /// <summary>
-        /// Ğ¡Ê±¸ÉÖ§
-        /// </summary>
-        public string LunarHourSexagenary
-        {
-            get
-            {
-                int i, offset;
-                TimeSpan ts = this.SolarDate - GanZhiStartDay;
-                offset = ts.Days;
-                i = offset % 60;
-                return CelestialStem[(2 * (i % 10) + LunarHourBranch) % 10].ToString() + LunarHourText;
-            }
-        }
-
-        /// <summary>
-        /// ÄêÄÉÒôÎåĞĞ
-        /// </summary>
-        public string LunarYearNaYinFiveElements => NaYinFiveElements[LunarYearSexagenary];
-
-        /// <summary>
-        /// ÔÂÄÉÒôÎåĞĞ
-        /// </summary>
-        public string LunarMonthNaYinFiveElements => NaYinFiveElements[LunarMonthSexagenary];
-
-        /// <summary>
-        /// ÈÕÄÉÒôÎåĞĞ
-        /// </summary>
-        public string LunarDayNaYinFiveElements => NaYinFiveElements[LunarDaySexagenary];
-
-        /// <summary>
-        /// Ê±ÄÉÒôÎåĞĞ
-        /// </summary>
-        public string LunarHourNaYinFiveElements => NaYinFiveElements[LunarHourSexagenary];
-
-        /// <summary>
-        /// ÖÜ¼¸
+        /// å‘¨å‡ 
         /// </summary>
         public DayOfWeek DayOfWeek => SolarDate.DayOfWeek;
 
         /// <summary>
-        /// Ò»ÄêµÄµÚ¼¸Ìì
+        /// ä¸€å¹´çš„ç¬¬å‡ å¤©
         /// </summary>
         public int DayOfYear => SolarDate.DayOfYear;
 
         /// <summary>
-        /// Ê±³½
+        /// æ—¶è¾°åºå·ï¼ˆ0-11ï¼‰
         /// </summary>
-        public int LunarHourBranch
-        {
-            get
-            {
-                int hour = Convert.ToInt32(SolarDate.ToString("HH"));
-                int i = (hour + 1) / 2;
-                i = i == 12 ? 0 : i;
-                return i;
-            }
-        }
-
-        public string LunarHourText => TerrestrialBranch[LunarHourBranch].ToString();
-
-        #endregion ÈÕÀúÊôĞÔ
+        public int LunarHourBranch => _lunarHour.IndexInDay;
 
         /// <summary>
-        /// ¸ù¾İÖ¸¶¨ÑôÀúÈÕÆÚ¼ÆËãĞÇ×ù£¦µ®ÉúÊ¯
+        /// æ—¶è¾°åœ°æ”¯æ–‡æœ¬
         /// </summary>
-        /// <param name="date">Ö¸¶¨ÑôÀúÈÕÆÚ</param>
-        /// <param name="constellation">ĞÇ×ù</param>
-        /// <param name="birthstone">µ®ÉúÊ¯</param>
-        public void CalcConstellation(DateTime date)
-        {
-            int i = Convert.ToInt32(date.ToString("MMdd"));
-            int j;
-            if (i >= 321 && i <= 419)
-                j = 0;
-            else if (i >= 420 && i <= 520)
-                j = 1;
-            else if (i >= 521 && i <= 621)
-                j = 2;
-            else if (i >= 622 && i <= 722)
-                j = 3;
-            else if (i >= 723 && i <= 822)
-                j = 4;
-            else if (i >= 823 && i <= 922)
-                j = 5;
-            else if (i >= 923 && i <= 1023)
-                j = 6;
-            else if (i >= 1024 && i <= 1121)
-                j = 7;
-            else if (i >= 1122 && i <= 1221)
-                j = 8;
-            else if (i >= 1222 || i <= 119)
-                j = 9;
-            else if (i >= 120 && i <= 218)
-                j = 10;
-            else if (i >= 219 && i <= 320)
-                j = 11;
-            else
-            {
-                return;
-            }
-            //SolarConstellation = Constellations[j];
-            //SolarBirthStone = BirthStones[j];
-            //SolarPalace = Palaces[j % 3];
-            //SolarPlanet = Planets[j];
+        public string LunarHourText => _lunarHour.SixtyCycle.EarthBranch.GetName();
 
-            #region ĞÇ×ù»®·Ö
+        #endregion æ—¥å†å±æ€§
 
-            //°×Ñò×ù£º   3ÔÂ21ÈÕ------4ÔÂ19ÈÕ     µ®ÉúÊ¯£º   ×êÊ¯
-            //½ğÅ£×ù£º   4ÔÂ20ÈÕ------5ÔÂ20ÈÕ   µ®ÉúÊ¯£º   À¶±¦Ê¯
-            //Ë«×Ó×ù£º   5ÔÂ21ÈÕ------6ÔÂ21ÈÕ     µ®ÉúÊ¯£º   Âêè§
-            //¾ŞĞ·×ù£º   6ÔÂ22ÈÕ------7ÔÂ22ÈÕ   µ®ÉúÊ¯£º   ÕäÖé
-            //Ê¨×Ó×ù£º   7ÔÂ23ÈÕ------8ÔÂ22ÈÕ   µ®ÉúÊ¯£º   ºì±¦Ê¯
-            //´¦Å®×ù£º   8ÔÂ23ÈÕ------9ÔÂ22ÈÕ   µ®ÉúÊ¯£º   ºìÌõÎÆÂêè§
-            //Ìì³Ó×ù£º   9ÔÂ23ÈÕ------10ÔÂ23ÈÕ     µ®ÉúÊ¯£º   À¶±¦Ê¯
-            //ÌìĞ«×ù£º   10ÔÂ24ÈÕ-----11ÔÂ21ÈÕ     µ®ÉúÊ¯£º   Ã¨ÑÛÊ¯
-            //ÉäÊÖ×ù£º   11ÔÂ22ÈÕ-----12ÔÂ21ÈÕ   µ®ÉúÊ¯£º   »Æ±¦Ê¯
-            //Ä¦ôÉ×ù£º   12ÔÂ22ÈÕ-----1ÔÂ19ÈÕ   µ®ÉúÊ¯£º   ÍÁ¶úÆäÓñ
-            //Ë®Æ¿×ù£º   1ÔÂ20ÈÕ-----2ÔÂ18ÈÕ   µ®ÉúÊ¯£º   ×ÏË®¾§
-            //Ë«Óã×ù£º   2ÔÂ19ÈÕ------3ÔÂ20ÈÕ   µ®ÉúÊ¯£º   ÔÂ³¤Ê¯£¬ÑªÊ¯
-
-            #endregion ĞÇ×ù»®·Ö
-        }
-
-        #region ÒõÀúĞÅÏ¢
+        #region é˜´å†ä¿¡æ¯
 
         /// <summary>
-        /// ÒõÀúÄêÎÄ±¾
+        /// é˜´å†å¹´æ–‡æœ¬
         /// </summary>
         public string LunarYearText
         {
             get
             {
-                string tempStr = String.Empty;
-                string num = this.LunarYear.ToString();
-                for (int i = 0; i < 4; i++)
+                string num = LunarYear.ToString();
+                char[] chars = new char[num.Length];
+                for (int i = 0; i < num.Length; i++)
                 {
-                    tempStr += ConvertNumToChineseNum(num[i]);
+                    chars[i] = num[i] is >= '0' and <= '9' ? ChineseNumber[num[i] - '0'] : num[i];
                 }
-                return tempStr;
+                return new string(chars);
             }
         }
 
         /// <summary>
-        /// ÒõÀúÔÂÎÄ±¾
+        /// é˜´å†æœˆæ–‡æœ¬ï¼ˆä¸å«â€œæœˆâ€å­—ï¼Œå¦‚â€œæ­£â€â€œé—°å…­â€â€œè…Šâ€ï¼‰
         /// </summary>
-        public string LunarMonthText => (this.IsLeapLunarMonth ? "Èò" : "") + ChineseMonthName[LunarMonth - 1];
+        public string LunarMonthText => _lunarMonth.GetName().TrimEnd('æœˆ');
 
         /// <summary>
-        /// ÒõÀúÔÂÖĞÈÕÆÚÎÄ±¾
+        /// é˜´å†æœˆä¸­æ—¥æœŸæ–‡æœ¬
         /// </summary>
-        public string LunarDayText
+        public string LunarDayText => _lunarDay.GetName();
+
+        /// <summary>
+        /// é˜´å†æ–‡æœ¬
+        /// </summary>
+        public string LunarText => $"{LunarYearText}å¹´{LunarMonthText}æœˆ{LunarDayText}";
+
+        #endregion é˜´å†ä¿¡æ¯
+
+        #region é˜´å†è½¬é˜³å†
+
+        /// <summary>
+        /// é˜´å†è½¬é˜³å†
+        /// </summary>
+        /// <param name="year">é˜´å†å¹´</param>
+        /// <param name="month">é˜´å†æœˆ</param>
+        /// <param name="day">é˜´å†æ—¥</param>
+        /// <param name="isLeapMonth">æ˜¯å¦é—°æœˆ</param>
+        public static DateTime GetDateFromLunarDate(int year, int month, int day, bool isLeapMonth)
         {
-            get
-            {
-                if (string.IsNullOrEmpty(m_LunarDayText))
-                    m_LunarDayText = ChineseDayName[this.LunarDay - 1];
-                return m_LunarDayText;
-            }
+            SolarDay solarDay = tyme.lunar.LunarDay.FromYmd(year, isLeapMonth ? -month : month, day).GetSolarDay();
+            return new DateTime(solarDay.Year, solarDay.Month, solarDay.Day);
         }
 
         /// <summary>
-        /// ÒõÀúÎÄ±¾
+        /// é˜´å†è½¬é˜³å†
         /// </summary>
-        public string LunarText => LunarYearText + "Äê" + LunarMonthText + "ÔÂ" + LunarDayText;
+        public static DateTime GetDateFromLunarDate(DateTime date, bool isLeapMonth)
+        {
+            return GetDateFromLunarDate(date.Year, date.Month, date.Day, isLeapMonth);
+        }
 
-        #endregion ÒõÀúĞÅÏ¢
+        #endregion é˜´å†è½¬é˜³å†
 
-        #region ÒõÀú×ªÑôÀú
+        #region ä»é˜´å†åˆ›å»ºæ—¥å†
 
         /// <summary>
-        /// »ñÈ¡Ö¸¶¨Äê·İ´º½Úµ±ÈÕ£¨ÕıÔÂ³õÒ»£©µÄÑôÀúÈÕÆÚ
+        /// ä»é˜´å†åˆ›å»ºæ—¥å†å®ä½“
         /// </summary>
-        /// <param name="year">Ö¸¶¨µÄÄê·İ</param>
-        private static DateTime GetLunarNewYearDate(int year)
+        public static ChineseCalendarInfo FromLunarDate(int year, int month, int day, bool isLeapMonth)
         {
-            DateTime dt = new DateTime(year, 1, 1);
-            int cnYear = calendar.GetYear(dt);
-            int cnMonth = calendar.GetMonth(dt);
-
-            int num1 = 0;
-            int num2 = calendar.IsLeapYear(cnYear) ? 13 : 12;
-
-            while (num2 >= cnMonth)
-            {
-                num1 += calendar.GetDaysInMonth(cnYear, num2--);
-            }
-
-            num1 = num1 - calendar.GetDayOfMonth(dt) + 1;
-            return dt.AddDays(num1);
+            DateTime dt = GetDateFromLunarDate(year, month, day, isLeapMonth);
+            return new ChineseCalendarInfo(dt);
         }
 
         /// <summary>
-        /// ÒõÀú×ªÑôÀú
+        /// ä»é˜´å†åˆ›å»ºæ—¥å†å®ä½“
         /// </summary>
-        /// <param name="year">ÒõÀúÄê</param>
-        /// <param name="month">ÒõÀúÔÂ</param>
-        /// <param name="day">ÒõÀúÈÕ</param>
-        /// <param name="IsLeapMonth">ÊÇ·ñÈòÔÂ</param>
-        public static DateTime GetDateFromLunarDate(int year, int month, int day, bool IsLeapMonth)
+        public static ChineseCalendarInfo FromLunarDate(DateTime date, bool isLeapMonth)
         {
-            int num1 = 0, num2 = 0;
-            int leapMonth = calendar.GetLeapMonth(year);
-
-            if (((leapMonth == month + 1) && IsLeapMonth) || (leapMonth > 0 && leapMonth <= month))
-                num2 = month;
-            else
-                num2 = month - 1;
-
-            while (num2 > 0)
-            {
-                num1 += calendar.GetDaysInMonth(year, num2--);
-            }
-
-            DateTime dt = GetLunarNewYearDate(year);
-            return dt.AddDays(num1 + day - 1);
+            return FromLunarDate(date.Year, date.Month, date.Day, isLeapMonth);
         }
 
         /// <summary>
-        /// ÒõÀú×ªÑôÀú
+        /// ä»é˜´å†åˆ›å»ºæ—¥å†å®ä½“
         /// </summary>
-        /// <param name="date">ÒõÀúÈÕÆÚ</param>
-        /// <param name="IsLeapMonth">ÊÇ·ñÈòÔÂ</param>
-        public static DateTime GetDateFromLunarDate(DateTime date, bool IsLeapMonth)
+        /// <param name="date">è¡¨ç¤ºé˜´å†æ—¥æœŸçš„8ä½æ•°å­—ï¼Œä¾‹å¦‚ï¼š20070209</param>
+        /// <param name="isLeapMonth">æ˜¯å¦é—°æœˆ</param>
+        public static ChineseCalendarInfo FromLunarDate(string date, bool isLeapMonth)
         {
-            return GetDateFromLunarDate(date.Year, date.Month, date.Day, IsLeapMonth);
-        }
-
-        #endregion ÒõÀú×ªÑôÀú
-
-        #region ´ÓÒõÀú´´½¨ÈÕÀú
-
-        /// <summary>
-        /// ´ÓÒõÀú´´½¨ÈÕÀúÊµÌå
-        /// </summary>
-        /// <param name="year">ÒõÀúÄê</param>
-        /// <param name="month">ÒõÀúÔÂ</param>
-        /// <param name="day">ÒõÀúÈÕ</param>
-        /// <param name="IsLeapMonth">ÊÇ·ñÈòÔÂ</param>
-        public static ChineseCalendarInfo FromLunarDate(int year, int month, int day, bool IsLeapMonth)
-        {
-            DateTime dt = GetDateFromLunarDate(year, month, day, IsLeapMonth);
-            return new ChineseCalendarInfo(dt, null);
-        }
-
-        /// <summary>
-        /// ´ÓÒõÀú´´½¨ÈÕÀúÊµÌå
-        /// </summary>
-        /// <param name="date">ÒõÀúÈÕÆÚ</param>
-        /// <param name="IsLeapMonth">ÊÇ·ñÈòÔÂ</param>
-        public static ChineseCalendarInfo FromLunarDate(DateTime date, bool IsLeapMonth)
-        {
-            return FromLunarDate(date.Year, date.Month, date.Day, IsLeapMonth);
-        }
-
-        /// <summary>
-        /// ´ÓÒõÀú´´½¨ÈÕÀúÊµÌå
-        /// </summary>
-        /// <param name="date">±íÊ¾ÒõÀúÈÕÆÚµÄ8Î»Êı×Ö£¬ÀıÈç£º20070209</param>
-        /// <param name="IsLeapMonth">ÊÇ·ñÈòÔÂ</param>
-        public static ChineseCalendarInfo FromLunarDate(string date, bool IsLeapMonth)
-        {
-            Regex rg = new System.Text.RegularExpressions.Regex(@"^\d{7}(\d)$");
-            Match mc = rg.Match(date);
+            Match mc = Regex.Match(date, @"^\d{7}(\d)$");
             if (!mc.Success)
             {
-                throw new Exception("ÈÕÆÚ×Ö·û´®ÊäÈëÓĞÎó£¡");
+                throw new Exception("æ—¥æœŸå­—ç¬¦ä¸²è¾“å…¥æœ‰è¯¯ï¼");
             }
-            DateTime dt = DateTime.Parse(string.Format("{0}-{1}-{2}", date.Substring(0, 4), date.Substring(4, 2), date.Substring(6, 2)));
-            return FromLunarDate(dt, IsLeapMonth);
+            DateTime dt = DateTime.Parse($"{date[..4]}-{date.Substring(4, 2)}-{date.Substring(6, 2)}");
+            return FromLunarDate(dt, isLeapMonth);
         }
 
-        #endregion ´ÓÒõÀú´´½¨ÈÕÀú
-
-        /// <summary>
-        /// ½«0-9×ª³Éºº×ÖĞÎÊ½
-        /// </summary>
-        private string ConvertNumToChineseNum(char n)
-        {
-            if ((n < '0') || (n > '9')) return "";
-            switch (n)
-            {
-                case '0':
-                    return ChineseNumber[0].ToString();
-
-                case '1':
-                    return ChineseNumber[1].ToString();
-
-                case '2':
-                    return ChineseNumber[2].ToString();
-
-                case '3':
-                    return ChineseNumber[3].ToString();
-
-                case '4':
-                    return ChineseNumber[4].ToString();
-
-                case '5':
-                    return ChineseNumber[5].ToString();
-
-                case '6':
-                    return ChineseNumber[6].ToString();
-
-                case '7':
-                    return ChineseNumber[7].ToString();
-
-                case '8':
-                    return ChineseNumber[8].ToString();
-
-                case '9':
-                    return ChineseNumber[9].ToString();
-
-                default:
-                    return "";
-            }
-        }
+        #endregion ä»é˜´å†åˆ›å»ºæ—¥å†
     }
 }

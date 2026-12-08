@@ -15,7 +15,7 @@ namespace Snow.Calendar.Web.Pages
         private readonly ILogger<IndexModel> _logger;
         private readonly IBuildHtml _buildHtml;
         private readonly IDateHelper _dateHelper;
-        private readonly ICalendarDateHelper _calendarDateHelper;
+        private readonly ICalendarService _calendarService;
 
         [BindProperty(SupportsGet = true)]
         public int? Year { get; set; }
@@ -25,19 +25,19 @@ namespace Snow.Calendar.Web.Pages
 
         public string DateRaw { get; set; }
 
-        public IndexModel(ILogger<IndexModel> logger, Resource resource, IDateHelper dateHelper, ICalendarDateHelper calendarDateHelper, IBuildHtml buildHtml)
+        public IndexModel(ILogger<IndexModel> logger, Resource resource, IDateHelper dateHelper, ICalendarService calendarService, IBuildHtml buildHtml)
         {
             _logger = logger;
             Resource = resource;
             _dateHelper = dateHelper;
-            _calendarDateHelper = calendarDateHelper;
+            _calendarService = calendarService;
             _buildHtml = buildHtml;
         }
 
         public List<IndexModelModel> DateModels { get; set; }
 
         public string[] HolidayDays = {
-            "Ôªµ©", "´º½Ú", "ÔªÏü½Ú", "ÇåÃ÷½Ú", "¶ËÎç½Ú", "ÖĞÇï½Ú", "¹úÇì½Ú"
+            "å…ƒæ—¦", "æ˜¥èŠ‚", "å…ƒå®µèŠ‚", "æ¸…æ˜èŠ‚", "ç«¯åˆèŠ‚", "ä¸­ç§‹èŠ‚", "å›½åº†èŠ‚"
         };
 
         public void OnGet()
@@ -52,7 +52,7 @@ namespace Snow.Calendar.Web.Pages
             }
             DateRaw = _buildHtml.CreateBody(Year.Value, Month.Value);
             IEnumerable<DateTime> days = _dateHelper.GetDatesByMonth(Year.Value, Month.Value);
-            IEnumerable<CalendarDate> calendarDates = _calendarDateHelper.GetCalendarDates(days);
+            IEnumerable<CalendarDate> calendarDates = _calendarService.GetCalendarDates(days);
             DateModels = new List<IndexModelModel>();
             foreach (CalendarDate calendarDate in calendarDates)
             {

@@ -1,88 +1,39 @@
-﻿using Snow.Calendar.Common.Model;
+﻿using tyme.solar;
 
 namespace Snow.Calendar.Common
 {
     /// <summary>
-    /// 节气类
+    /// 节气类（基于 tyme4net）
     /// </summary>
-    public class SolarTerm(Resource resource)
+    public class SolarTerm
     {
-        private const double D = 0.2422;
-        private readonly SolarModel[] _solarModels = resource.SolarTerms;
-
         #region 24节气
 
         /// <summary>
-        /// 获取24节气
+        /// 获取指定公历年的24节气
         /// </summary>
         /// <param name="year">年份</param>
-        /// <returns></returns>
         public Dictionary<DateTime, string> GetSolarTerms(int year)
         {
-            Dictionary<DateTime, string> dts = new Dictionary<DateTime, string>();
-            for (int i = 0; i <= _solarModels.Length - 1; i++)
+            Dictionary<DateTime, string> dts = new(24);
+            tyme.solar.SolarTerm term = tyme.solar.SolarTerm.FromIndex(year, 1); // 当年小寒起
+            for (int i = 0; i < 24; i++)
             {
-                var s = GetDate(year, _solarModels[i]);
-                dts.Add(s.Key, s.Value);
+                SolarDay solarDay = term.GetSolarDay();
+                dts[new DateTime(solarDay.Year, solarDay.Month, solarDay.Day)] = term.GetName();
+                term = term.Next(1);
             }
 
             return dts;
         }
 
         /// <summary>
-        /// 获取节气日期
-        /// </summary>
-        /// <param name="year">年份</param>
-        /// <param name="solar">节气</param>
-        /// <returns>日期,节气名</returns>
-        private KeyValuePair<DateTime, string> GetDate(int year, SolarModel solar)
-        {
-            return new
-                KeyValuePair<DateTime, string>(new DateTime(year, solar.Month, GetChineseTwentyFourDay(year, solar)), solar.Name);
-        }
-
-        /// <summary>
-        /// 获取节气所在日
-        /// </summary>
-        /// <param name="year">年份</param>
-        /// <param name="solar">节气</param>
-        /// <returns>日期</returns>
-        private int GetChineseTwentyFourDay(int year, SolarModel solar)
-        {
-            int centuryIndex = year <= 2000 ? 0 : 1;
-            int y = year % 100;// 步骤1:取年分的后两位数
-            if (year % 4 == 0 && year % 100 != 0 || year % 400 == 0)
-            {   // 闰年
-                if (new int[] { 0, 1, 2, 3 }.Contains(Array.IndexOf(_solarModels, solar)))
-                {
-                    // 注意：凡闰年3月1日前闰年数要减一，
-                    // 即：L=[(Y-1)/4],因为小寒、大寒、立春、雨水这两个节气都小于3月1日,
-                    // 所以 y = y-1
-                    y = y - 1;// 步骤2
-                }
-            }
-
-            double centuryValue = solar.ThrottleValues[centuryIndex];
-            int dateNum = (int)(y * D + centuryValue) - (int)(y / 4);// 步骤3，使用公式[Y*D+C]-L计算
-            if (solar.Offsets.TryGetValue(year, out int offset))
-            {
-                dateNum += offset;
-            }
-            return dateNum;
-        }
-
-        /// <summary>
-        /// 获取节气
+        /// 获取当日节气（非节气日返回空字符串）
         /// </summary>
         public string GetSolarTerm(DateTime date)
         {
-            Dictionary<DateTime, string> solarTerms = GetSolarTerms(date.Year);
-            string solarTerm = String.Empty;
-            if (solarTerms.Any(c => c.Key.DayOfYear == date.DayOfYear))
-            {
-                solarTerm = solarTerms.FirstOrDefault(c => c.Key.DayOfYear == date.DayOfYear).Value;
-            }
-            return solarTerm;
+            SolarTermDay termDay = SolarDay.FromYmd(date.Year, date.Month, date.Day).TermDay;
+            return termDay.DayIndex == 0 ? termDay.SolarTerm.GetName() : string.Empty;
         }
 
         /// <summary>
@@ -92,23 +43,13 @@ namespace Snow.Calendar.Common
         /// <returns>描述</returns>
         public string GetSolarTermDays(DateTime date)
         {
-            if (_solarModels.Length == 0)
-            {
-                return String.Empty;
-            }
-            Dictionary<DateTime, string> solarTerms = GetSolarTerms(date.Year);
-            KeyValuePair<DateTime, string>[] prevTwentyFours = solarTerms.Where(c => c.Key.DayOfYear <= date.DayOfYear).ToArray();
-            KeyValuePair<DateTime, string>[] nextTwentyFours = solarTerms.Where(c => c.Key.DayOfYear > date.DayOfYear).ToArray();
+            SolarDay solarDay = SolarDay.FromYmd(date.Year, date.Month, date.Day);
+            SolarTermDay termDay = solarDay.TermDay;
+            tyme.solar.SolarTerm currentTerm = termDay.SolarTerm;
+            tyme.solar.SolarTerm nextTerm = currentTerm.Next(1);
+            int daysToNext = nextTerm.GetSolarDay().Subtract(solarDay);
 
-            KeyValuePair<DateTime, string> prevTwentyFour = prevTwentyFours.Any()
-                ? prevTwentyFours.OrderByDescending(c => c.Key).First()
-                : GetDate(date.Year - 1, _solarModels.Last());
-            KeyValuePair<DateTime, string> nextTwentyFour = nextTwentyFours.Any()
-                ? nextTwentyFours.OrderBy(c => c.Key).First()
-                : GetDate(date.Year + 1, _solarModels.First());
-
-            return
-                $"{prevTwentyFour.Value} 第{date.Subtract(Convert.ToDateTime(prevTwentyFour.Key.ToShortDateString())).Days + 1}天(距\"{nextTwentyFour.Value}\"还有{nextTwentyFour.Key.Subtract(date).Days}天)";
+            return $"{currentTerm.GetName()} 第{termDay.DayIndex + 1}天(距\"{nextTerm.GetName()}\"还有{daysToNext}天)";
         }
 
         #endregion 24节气

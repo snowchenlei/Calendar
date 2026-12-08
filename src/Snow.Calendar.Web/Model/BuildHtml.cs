@@ -33,7 +33,7 @@ namespace Snow.Calendar.Web.Model
     {
         private readonly Resource _resource;
         private readonly IDateHelper _dateHelper;
-        private readonly ICalendarDateHelper _calendarDateHelper;
+        private readonly ICalendarService _calendarService;
 
         //private readonly Dictionary<DayOfWeek, string> OneWeek = new Dictionary<DayOfWeek, string>()
         //{
@@ -49,11 +49,11 @@ namespace Snow.Calendar.Web.Model
         public BuildHtml(
             Resource resource,
             IDateHelper dateHelper,
-            ICalendarDateHelper calendarDateHelper)
+            ICalendarService calendarService)
         {
             _resource = resource;
             _dateHelper = dateHelper;
-            _calendarDateHelper = calendarDateHelper;
+            _calendarService = calendarService;
         }
 
         /// <summary>
@@ -82,7 +82,7 @@ namespace Snow.Calendar.Web.Model
         public string CreateBody(int year, int month)
         {
             IEnumerable<DateTime> days = _dateHelper.GetDatesByMonth(year, month);
-            IEnumerable<CalendarDate> dates = _calendarDateHelper.GetCalendarDates(days);
+            IEnumerable<CalendarDate> dates = _calendarService.GetCalendarDates(days);
             StringBuilder sbHtml = new StringBuilder();
             sbHtml.Append("<tr>");
             var calendarDates = dates as CalendarDate[] ?? dates.ToArray();

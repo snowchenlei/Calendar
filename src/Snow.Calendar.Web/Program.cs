@@ -3,8 +3,6 @@ using Microsoft.OpenApi.Models;
 using Snow.Calendar.Web;
 using Snow.Calendar.Web.Common;
 using Snow.Calendar.Web.Model;
-using System.Globalization;
-using System.Reflection;
 using Snow.Calendar.Common;
 using Snow.Calendar.Common.Service;
 
@@ -17,10 +15,9 @@ builder.Services.AddTransient<IDateHelper, DateHelper>();
 builder.Services.AddTransient<SolarTerm>();
 builder.Services.AddTransient<IDayHelper, DayHelper>();
 builder.Services.AddTransient<IBuildHtml, BuildHtml>();
-builder.Services.AddTransient<ICalendarDateHelper, CalendarDateHelper>();
+builder.Services.AddTransient<ICalendarService, CalendarService>();
 builder.Services.AddTransient<IHolidayHelper, HolidayHelper>();
 builder.Services.AddTransient<Constellation>();
-builder.Services.AddTransient<ChineseLunisolarCalendar, ChineseLunisolarCalendar>();
 
 builder.Services.AddMemoryCache();
 // Add services to the container.

@@ -36,11 +36,6 @@ public class DynamicResource(
     public override WeekHoliday[] WeekHoliday => Get<WeekHoliday[]>("WeekHoliday", "Config/weekHoliday.json") ?? [];
 
     /// <summary>
-    /// 节气
-    /// </summary>
-    public override SolarModel[] SolarTerms => Get<SolarModel[]>("SolarTerms", "Config/solarTerm.json") ?? [];
-
-    /// <summary>
     /// 获取Json数据
     /// </summary>
     /// <typeparam name="T"></typeparam>

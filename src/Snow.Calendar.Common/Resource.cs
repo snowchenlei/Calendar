@@ -29,11 +29,6 @@ public abstract class Resource
     /// </summary>
     public abstract WeekHoliday[] WeekHoliday { get; }
 
-    /// <summary>
-    /// 节气
-    /// </summary>
-    public abstract SolarModel[] SolarTerms { get; }
-
     public readonly Dictionary<DayOfWeek, string> OneWeek = new()
     {
         [DayOfWeek.Sunday] = "星期日",

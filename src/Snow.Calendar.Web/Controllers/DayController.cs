@@ -18,16 +18,16 @@ namespace Snow.Calendar.Web.Controllers
     {
         private readonly IDateHelper _dateHelper;
         private readonly ChineseCalendarInfo _chineseCalendar;
-        private readonly ICalendarDateHelper _calendarDateHelper;
+        private readonly ICalendarService _calendarService;
 
         public DayController(
             ChineseCalendarInfo chineseCalendar,
             IDateHelper dateHelper,
-            ICalendarDateHelper calendarDateHelper)
+            ICalendarService calendarService)
         {
             _dateHelper = dateHelper;
             _chineseCalendar = chineseCalendar;
-            _calendarDateHelper = calendarDateHelper;
+            _calendarService = calendarService;
         }
 
         /// <summary>
@@ -49,7 +49,7 @@ namespace Snow.Calendar.Web.Controllers
             {
                 Code = 1,
                 Message = "获取成功",
-                Data = _calendarDateHelper.GetCalendarDates(days)
+                Data = _calendarService.GetCalendarDates(days)
             });
         }
 
@@ -78,7 +78,7 @@ namespace Snow.Calendar.Web.Controllers
             {
                 Code = 1,
                 Message = "获取成功",
-                Data = _calendarDateHelper.GetCalendarDates(days)
+                Data = _calendarService.GetCalendarDates(days)
             });
         }
 
