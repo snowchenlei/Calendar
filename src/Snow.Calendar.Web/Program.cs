@@ -1,5 +1,6 @@
 using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi.Models;
+using Snow.Calendar.Web;
 using Snow.Calendar.Web.Common;
 using Snow.Calendar.Web.Model;
 using System.Globalization;
@@ -10,7 +11,7 @@ using Snow.Calendar.Common.Service;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<IFileProvider>(new PhysicalFileProvider(Directory.GetCurrentDirectory()));
-builder.Services.AddTransient<Resource>();
+builder.Services.AddTransient<Resource, DynamicResource>();
 builder.Services.AddTransient<ChineseCalendarInfo>();
 builder.Services.AddTransient<IDateHelper, DateHelper>();
 builder.Services.AddTransient<SolarTerm>();
@@ -32,14 +33,14 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "ÍòÄêÀú½Ó¿Ú",
+        Title = "ä¸‡å¹´åŽ†æŽ¥å£",
         Version = "v1",
         Contact = new OpenApiContact
         {
             Name = "Snow",
             Email = "1007215202@qq.com"
         },
-        Description = "Ö§³Ö½ÚÈÕ²éÑ¯£¬ÄêÔÂ²éÑ¯£¬Å©Àú²éÑ¯"
+        Description = "æ”¯æŒèŠ‚æ—¥æŸ¥è¯¢ï¼Œå¹´æœˆæŸ¥è¯¢ï¼Œå†œåŽ†æŸ¥è¯¢"
     });
     var binXmlFiles = new DirectoryInfo(AppContext.BaseDirectory).GetFiles("*.xml", SearchOption.TopDirectoryOnly);
     foreach (var filePath in binXmlFiles.Select(item => item.FullName))
