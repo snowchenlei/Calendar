@@ -1,7 +1,6 @@
 ﻿using Snow.Calendar.Common;
 using Snow.Calendar.Common.Model;
 using tyme.festival;
-using tyme.holiday;
 using tyme.lunar;
 using tyme.solar;
 
@@ -57,18 +56,12 @@ namespace Snow.Calendar.Common.Service
         }
 
         /// <summary>
-        /// 获取日期类型（优先使用 tyme4net 内置法定节假日，未命中时回退本地配置）
+        /// 获取日期类型
         /// </summary>
         /// <param name="day">某个日期</param>
         /// <returns>日期类型</returns>
         public DayType GetDayType(DateTime day)
         {
-            LegalHoliday? legalHoliday = LegalHoliday.FromYmd(day.Year, day.Month, day.Day);
-            if (legalHoliday != null)
-            {
-                return legalHoliday.IsWork ? DayType.CompensationWork : DayType.Holiday;
-            }
-
             if (IsHoliday(day))
             {
                 return DayType.Holiday;
@@ -148,7 +141,7 @@ namespace Snow.Calendar.Common.Service
         }
 
         /// <summary>
-        /// 是否是法定休息日（本地配置兜底）
+        /// 是否是法定休息日
         /// </summary>
         private bool IsHoliday(DateTime day)
         {
@@ -161,7 +154,7 @@ namespace Snow.Calendar.Common.Service
         }
 
         /// <summary>
-        /// 是否是补班（本地配置兜底）
+        /// 是否是补班
         /// </summary>
         private bool IsCompensationWork(DateTime day)
         {
