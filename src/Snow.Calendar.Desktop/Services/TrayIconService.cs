@@ -1,35 +1,48 @@
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using Snow.Calendar.Desktop.Interop;
+using Windows.UI.ViewManagement;
 
 namespace Snow.Calendar.Desktop.Services;
 
 /// <summary>
-/// 基于 Win32 Shell_NotifyIconW 的系统托盘图标与右键菜单管理服务。
+/// 基于 Win32 Shell_NotifyIconW 的系统托盘图标、主题自适应、右键菜单与单实例唤醒消息服务。
 /// </summary>
 public sealed class TrayIconService : IDisposable
 {
+    public const string TrayWindowClassName = "Snow.Calendar.Desktop.TrayMessageWindow";
+    public const string WakeUpMessageName = "Snow.Calendar.Desktop.ShowFlyout";
+
+    private const string PersonalizeRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
     private const uint TrayIconId = 1;
     private const uint MenuIdToggle = 1001;
     private const uint MenuIdExit = 1002;
 
-    private readonly string _windowClassName = $"SnowCalendarTrayWindow_{Guid.NewGuid():N}";
     private readonly NativeMethods.WndProcDelegate _wndProcDelegate;
     private readonly uint _taskbarCreatedMessage;
+    private readonly uint _wakeUpMessage;
+    private readonly UISettings _uiSettings;
 
     private IntPtr _hwnd;
     private IntPtr _hIcon;
     private IntPtr _hInstance;
+    private bool? _loadedForLightTaskbar;
     private bool _iconAdded;
     private bool _disposed;
 
     public event Action? LeftClicked;
     public event Action? ToggleRequested;
+    public event Action? ShowRequested;
+    public event Action? SystemTimeChanged;
     public event Action? ExitRequested;
 
     public TrayIconService()
     {
         _wndProcDelegate = WndProc;
         _taskbarCreatedMessage = NativeMethods.RegisterWindowMessageW("TaskbarCreated");
+        _wakeUpMessage = NativeMethods.RegisterWindowMessageW(WakeUpMessageName);
+        _uiSettings = new UISettings();
+        _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
     }
 
     public void Initialize()
@@ -46,7 +59,7 @@ public sealed class TrayIconService : IDisposable
             cbSize = (uint)Marshal.SizeOf<NativeMethods.WNDCLASSEXW>(),
             lpfnWndProc = _wndProcDelegate,
             hInstance = _hInstance,
-            lpszClassName = _windowClassName
+            lpszClassName = TrayWindowClassName
         };
 
         ushort atom = NativeMethods.RegisterClassExW(ref wndClass);
@@ -57,7 +70,7 @@ public sealed class TrayIconService : IDisposable
 
         _hwnd = NativeMethods.CreateWindowExW(
             0,
-            _windowClassName,
+            TrayWindowClassName,
             string.Empty,
             0,
             0,
@@ -74,13 +87,61 @@ public sealed class TrayIconService : IDisposable
             throw new InvalidOperationException($"创建托盘消息窗口失败，错误码: {Marshal.GetLastWin32Error()}");
         }
 
-        LoadTrayIcon();
-        AddOrUpdateTrayIcon();
+        RefreshTrayIconForCurrentTheme(forceReload: true);
     }
 
-    private void LoadTrayIcon()
+    private void OnSystemColorValuesChanged(UISettings sender, object args)
     {
-        string iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "CalendarTray.ico");
+        if (_disposed || _hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        NativeMethods.PostMessageW(_hwnd, NativeMethods.WM_TRAY_REFRESH_THEME, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    private void RefreshTrayIconForCurrentTheme(bool forceReload = false)
+    {
+        if (_disposed || _hwnd == IntPtr.Zero)
+        {
+            return;
+        }
+
+        bool isLightTaskbar = IsTaskbarLightTheme();
+        if (!forceReload && _loadedForLightTaskbar == isLightTaskbar && _hIcon != IntPtr.Zero)
+        {
+            return;
+        }
+
+        IntPtr newIcon = LoadThemeIconHandle(isLightTaskbar);
+        if (newIcon == IntPtr.Zero)
+        {
+            return;
+        }
+
+        IntPtr oldIcon = _hIcon;
+        _hIcon = newIcon;
+        _loadedForLightTaskbar = isLightTaskbar;
+
+        AddOrUpdateTrayIcon();
+
+        if (oldIcon != IntPtr.Zero && oldIcon != newIcon)
+        {
+            NativeMethods.DestroyIcon(oldIcon);
+        }
+    }
+
+    private static IntPtr LoadThemeIconHandle(bool isLightTaskbar)
+    {
+        string preferredFileName = isLightTaskbar ? "CalendarTrayLight.ico" : "CalendarTrayDark.ico";
+        string assetsDir = Path.Combine(AppContext.BaseDirectory, "Assets");
+        string iconPath = Path.Combine(assetsDir, preferredFileName);
+
+        if (!File.Exists(iconPath))
+        {
+            iconPath = Path.Combine(assetsDir, "CalendarTray.ico");
+        }
+
         if (!File.Exists(iconPath))
         {
             throw new FileNotFoundException("未找到托盘图标文件。", iconPath);
@@ -89,7 +150,7 @@ public sealed class TrayIconService : IDisposable
         int cx = NativeMethods.GetSystemMetrics(NativeMethods.SM_CXSMICON);
         int cy = NativeMethods.GetSystemMetrics(NativeMethods.SM_CYSMICON);
 
-        _hIcon = NativeMethods.LoadImageW(
+        IntPtr hIcon = NativeMethods.LoadImageW(
             IntPtr.Zero,
             iconPath,
             NativeMethods.IMAGE_ICON,
@@ -97,9 +158,9 @@ public sealed class TrayIconService : IDisposable
             cy > 0 ? cy : 16,
             NativeMethods.LR_LOADFROMFILE);
 
-        if (_hIcon == IntPtr.Zero)
+        if (hIcon == IntPtr.Zero)
         {
-            _hIcon = NativeMethods.LoadImageW(
+            hIcon = NativeMethods.LoadImageW(
                 IntPtr.Zero,
                 iconPath,
                 NativeMethods.IMAGE_ICON,
@@ -107,6 +168,33 @@ public sealed class TrayIconService : IDisposable
                 0,
                 NativeMethods.LR_LOADFROMFILE | NativeMethods.LR_DEFAULTSIZE);
         }
+
+        return hIcon;
+    }
+
+    private static bool IsTaskbarLightTheme()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(PersonalizeRegistryPath);
+            if (key is not null)
+            {
+                if (key.GetValue("SystemUsesLightTheme") is int systemLight)
+                {
+                    return systemLight != 0;
+                }
+
+                if (key.GetValue("AppsUseLightTheme") is int appsLight)
+                {
+                    return appsLight != 0;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return false;
     }
 
     private void AddOrUpdateTrayIcon()
@@ -160,28 +248,54 @@ public sealed class TrayIconService : IDisposable
         if (msg == _taskbarCreatedMessage && _taskbarCreatedMessage != 0)
         {
             _iconAdded = false;
-            AddOrUpdateTrayIcon();
+            RefreshTrayIconForCurrentTheme(forceReload: true);
             return IntPtr.Zero;
         }
 
-        if (msg == NativeMethods.WM_TRAYICON)
+        if (msg == _wakeUpMessage && _wakeUpMessage != 0)
         {
-            int mouseMsg = unchecked((int)(lParam.ToInt64() & 0xFFFF));
-            switch (mouseMsg)
-            {
-                case NativeMethods.WM_LBUTTONUP:
-                    LeftClicked?.Invoke();
-                    return IntPtr.Zero;
-
-                case NativeMethods.WM_RBUTTONUP:
-                case NativeMethods.WM_CONTEXTMENU:
-                    ShowContextMenu();
-                    return IntPtr.Zero;
-            }
+            ShowRequested?.Invoke();
+            return IntPtr.Zero;
         }
-        else if (msg == NativeMethods.WM_DESTROY)
+
+        switch (msg)
         {
-            RemoveTrayIcon();
+            case NativeMethods.WM_TRAYICON:
+            {
+                int mouseMsg = unchecked((int)(lParam.ToInt64() & 0xFFFF));
+                switch (mouseMsg)
+                {
+                    case NativeMethods.WM_LBUTTONUP:
+                        LeftClicked?.Invoke();
+                        return IntPtr.Zero;
+
+                    case NativeMethods.WM_RBUTTONUP:
+                    case NativeMethods.WM_CONTEXTMENU:
+                        ShowContextMenu();
+                        return IntPtr.Zero;
+                }
+                break;
+            }
+
+            case NativeMethods.WM_SETTINGCHANGE:
+            case NativeMethods.WM_THEMECHANGED:
+            case NativeMethods.WM_SYSCOLORCHANGE:
+            case NativeMethods.WM_TRAY_REFRESH_THEME:
+                RefreshTrayIconForCurrentTheme();
+                break;
+
+            case NativeMethods.WM_DPICHANGED:
+                RefreshTrayIconForCurrentTheme(forceReload: true);
+                break;
+
+            case NativeMethods.WM_TIMECHANGE:
+            case NativeMethods.WM_POWERBROADCAST:
+                SystemTimeChanged?.Invoke();
+                break;
+
+            case NativeMethods.WM_DESTROY:
+                RemoveTrayIcon();
+                break;
         }
 
         return NativeMethods.DefWindowProcW(hWnd, msg, wParam, lParam);
@@ -236,6 +350,7 @@ public sealed class TrayIconService : IDisposable
         }
 
         _disposed = true;
+        _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
         RemoveTrayIcon();
 
         if (_hIcon != IntPtr.Zero)
@@ -252,7 +367,7 @@ public sealed class TrayIconService : IDisposable
 
         if (_hInstance != IntPtr.Zero)
         {
-            NativeMethods.UnregisterClassW(_windowClassName, _hInstance);
+            NativeMethods.UnregisterClassW(TrayWindowClassName, _hInstance);
             _hInstance = IntPtr.Zero;
         }
     }

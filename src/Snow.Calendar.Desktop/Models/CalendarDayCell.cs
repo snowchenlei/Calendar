@@ -1,15 +1,26 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Microsoft.UI.Xaml;
+using Snow.Calendar.Common.Model;
+
 namespace Snow.Calendar.Desktop.Models;
 
 /// <summary>
 /// 7×6 月历网格中的单个日期单元模型。
 /// </summary>
-public sealed class CalendarDayCell
+public sealed class CalendarDayCell : INotifyPropertyChanged
 {
+    private bool _isSelected;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public required DateTime Date { get; init; }
 
     public required int DayNumber { get; init; }
 
-    public required string LunarText { get; init; }
+    public required string SubtitleText { get; init; }
+
+    public required bool IsSpecialSubtitle { get; init; }
 
     public required bool IsCurrentMonth { get; init; }
 
@@ -17,5 +28,71 @@ public sealed class CalendarDayCell
 
     public required bool IsWeekend { get; init; }
 
-    public double CellOpacity => IsCurrentMonth ? 1.0 : 0.38;
+    public required DayType DayType { get; init; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+            {
+                return;
+            }
+
+            _isSelected = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedBorderVisibility));
+            OnPropertyChanged(nameof(TodaySelectedBorderVisibility));
+        }
+    }
+
+    public double CellOpacity => IsCurrentMonth ? 1.0 : 0.42;
+
+    /// <summary>
+    /// 仅法定放假日标记「休」、调休补班日标记「班」，其余日期无角标。
+    /// </summary>
+    public string BadgeText => DayType switch
+    {
+        DayType.Holiday => "休",
+        DayType.CompensationWork => "班",
+        _ => string.Empty
+    };
+
+    public Visibility TodayBackgroundVisibility =>
+        IsToday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility SelectedBorderVisibility =>
+        IsSelected && !IsToday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility TodaySelectedBorderVisibility =>
+        IsSelected && IsToday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility NormalDayTextVisibility =>
+        !IsToday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility TodayTextVisibility =>
+        IsToday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility NormalPlainSubtitleVisibility =>
+        !IsToday && !IsSpecialSubtitle ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility NormalSpecialSubtitleVisibility =>
+        !IsToday && IsSpecialSubtitle ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility NormalHolidayBadgeVisibility =>
+        !IsToday && DayType == DayType.Holiday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility NormalWorkBadgeVisibility =>
+        !IsToday && DayType == DayType.CompensationWork ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility TodayBadgeVisibility =>
+        IsToday && DayType is DayType.Holiday or DayType.CompensationWork
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
 }

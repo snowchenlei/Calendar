@@ -1,13 +1,14 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Snow.Calendar.Desktop.Interop;
 using Snow.Calendar.Desktop.Models;
 using Snow.Calendar.Desktop.Services;
 using Windows.Graphics;
-using Windows.System;
 using WinRT.Interop;
 
 namespace Snow.Calendar.Desktop;
@@ -15,12 +16,37 @@ namespace Snow.Calendar.Desktop;
 public sealed partial class MainWindow : Window
 {
     private const double FlyoutWidthDip = 360;
-    private const double FlyoutHeightDip = 406;
+    private const double FlyoutHeightDip = 416;
     private const double WorkAreaMarginDip = 12;
+
+    private const int MinSupportedYear = 1901;
+    private const int MaxSupportedYear = 2100;
+    private const int WheelDeltaThreshold = 120;
+    private const int YearPageSize = 12;
+
+    private enum CalendarViewMode
+    {
+        MonthGrid,
+        MonthPicker,
+        YearPicker
+    }
 
     private readonly CalendarGridService _gridService;
     private readonly IntPtr _hwnd;
-    private DateTime _lastLoadedDate = DateTime.MinValue;
+    private readonly DispatcherQueueTimer _midnightTimer;
+
+    private DateTime _currentToday;
+    private int _displayYear;
+    private int _displayMonth;
+    private DateTime? _selectedDate;
+
+    private CalendarViewMode _viewMode = CalendarViewMode.MonthGrid;
+    private int _pickerYear;
+    private int _pickerYearPageStart;
+
+    private IReadOnlyList<CalendarDayCell> _currentCells = [];
+    private int _monthWheelAccumulator;
+    private int _pickerWheelAccumulator;
     private DateTime _lastDeactivatedUtc = DateTime.MinValue;
     private bool _isExiting;
 
@@ -31,7 +57,21 @@ public sealed partial class MainWindow : Window
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigureFlyoutWindow();
-        RefreshCurrentMonth();
+
+        _currentToday = DateTime.Today;
+        _displayYear = _currentToday.Year;
+        _displayMonth = _currentToday.Month;
+        _selectedDate = _currentToday;
+        _pickerYear = _displayYear;
+        _pickerYearPageStart = AlignYearPageStart(_displayYear);
+
+        RefreshCalendarGrid();
+        UpdateViewModeUI();
+
+        _midnightTimer = DispatcherQueue.CreateTimer();
+        _midnightTimer.IsRepeating = false;
+        _midnightTimer.Tick += OnMidnightTimerTick;
+        ScheduleNextMidnightCheck();
 
         Activated += OnWindowActivated;
     }
@@ -56,10 +96,11 @@ public sealed partial class MainWindow : Window
 
     public void ShowFlyout()
     {
-        DateTime today = DateTime.Today;
-        if (_lastLoadedDate != today)
+        CheckAndRefreshIfDateChanged();
+
+        if (_viewMode != CalendarViewMode.MonthGrid)
         {
-            RefreshCurrentMonth();
+            SetViewMode(CalendarViewMode.MonthGrid);
         }
 
         PositionAtWorkAreaBottomRight();
@@ -76,9 +117,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public void NotifySystemTimeChanged()
+    {
+        CheckAndRefreshIfDateChanged();
+        ScheduleNextMidnightCheck();
+    }
+
     public void ForceClose()
     {
         _isExiting = true;
+        _midnightTimer.Stop();
         Close();
     }
 
@@ -115,16 +163,371 @@ public sealed partial class MainWindow : Window
         AppWindow.Hide();
     }
 
-    private void RefreshCurrentMonth()
+    private void CheckAndRefreshIfDateChanged()
     {
         DateTime today = DateTime.Today;
-        _lastLoadedDate = today;
+        if (today == _currentToday)
+        {
+            return;
+        }
 
-        MonthTitleText.Text = $"{today.Year}年{today.Month}月";
-        TodaySummaryText.Text = $"{today.Month}月{today.Day}日 {FormatWeekDay(today.DayOfWeek)}";
+        DateTime previousToday = _currentToday;
+        _currentToday = today;
 
-        IReadOnlyList<CalendarDayCell> cells = _gridService.BuildMonthGrid(today.Year, today.Month, today);
-        CalendarGridRepeater.ItemsSource = cells;
+        bool wasViewingPreviousTodayMonth =
+            _displayYear == previousToday.Year && _displayMonth == previousToday.Month;
+
+        if (wasViewingPreviousTodayMonth)
+        {
+            _displayYear = ClampYear(today.Year);
+            _displayMonth = today.Month;
+        }
+
+        if (!_selectedDate.HasValue || _selectedDate.Value.Date == previousToday.Date)
+        {
+            _selectedDate = today;
+        }
+
+        RefreshCalendarGrid();
+        if (_viewMode != CalendarViewMode.MonthGrid)
+        {
+            RefreshPickerItems();
+        }
+        UpdateHeaderTitle();
+    }
+
+    private void OnMidnightTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        CheckAndRefreshIfDateChanged();
+        ScheduleNextMidnightCheck();
+    }
+
+    private void ScheduleNextMidnightCheck()
+    {
+        DateTime now = DateTime.Now;
+        DateTime nextMidnight = now.Date.AddDays(1);
+        TimeSpan untilMidnight = nextMidnight - now + TimeSpan.FromMilliseconds(200);
+        if (untilMidnight < TimeSpan.FromMilliseconds(200))
+        {
+            untilMidnight = TimeSpan.FromMilliseconds(200);
+        }
+
+        // 最长每 30 秒巡检一次以消除系统睡眠/挂起带来的相对计时漂移，临近零点时精准对齐到 00:00:00.2。
+        TimeSpan maxSlice = TimeSpan.FromSeconds(30);
+        _midnightTimer.Interval = untilMidnight <= maxSlice ? untilMidnight : maxSlice;
+        _midnightTimer.Start();
+    }
+
+    private void RefreshCalendarGrid()
+    {
+        _currentToday = DateTime.Today;
+        _currentCells = _gridService.BuildMonthGrid(_displayYear, _displayMonth, _currentToday, _selectedDate);
+        CalendarGridRepeater.ItemsSource = _currentCells;
+        UpdateHeaderTitle();
+    }
+
+    private void NavigateToMonth(int year, int month, DateTime? selectDate = null)
+    {
+        year = ClampYear(year);
+        month = Math.Clamp(month, 1, 12);
+
+        if (selectDate.HasValue)
+        {
+            _selectedDate = selectDate.Value.Date;
+        }
+
+        _displayYear = year;
+        _displayMonth = month;
+        _monthWheelAccumulator = 0;
+
+        if (_viewMode != CalendarViewMode.MonthGrid)
+        {
+            _viewMode = CalendarViewMode.MonthGrid;
+            UpdateViewModeUI();
+        }
+
+        RefreshCalendarGrid();
+    }
+
+    private void StepMonth(int deltaMonths)
+    {
+        DateTime current = new(_displayYear, _displayMonth, 1);
+        int minMonths = (MinSupportedYear - current.Year) * 12 + (1 - current.Month);
+        int maxMonths = (MaxSupportedYear - current.Year) * 12 + (12 - current.Month);
+        int clampedDelta = Math.Clamp(deltaMonths, minMonths, maxMonths);
+        if (clampedDelta == 0)
+        {
+            return;
+        }
+
+        DateTime target = current.AddMonths(clampedDelta);
+        NavigateToMonth(target.Year, target.Month);
+    }
+
+    private void JumpToToday()
+    {
+        DateTime today = DateTime.Today;
+        _currentToday = today;
+        NavigateToMonth(today.Year, today.Month, selectDate: today);
+        RootGrid.Focus(FocusState.Programmatic);
+    }
+
+    private void SetViewMode(CalendarViewMode mode)
+    {
+        if (mode == CalendarViewMode.MonthPicker && _viewMode == CalendarViewMode.MonthGrid)
+        {
+            _pickerYear = _displayYear;
+        }
+        else if (mode == CalendarViewMode.YearPicker)
+        {
+            _pickerYearPageStart = AlignYearPageStart(_pickerYear);
+        }
+
+        _viewMode = mode;
+        _monthWheelAccumulator = 0;
+        _pickerWheelAccumulator = 0;
+
+        if (_viewMode != CalendarViewMode.MonthGrid)
+        {
+            RefreshPickerItems();
+        }
+
+        UpdateViewModeUI();
+    }
+
+    private void UpdateViewModeUI()
+    {
+        bool isGrid = _viewMode == CalendarViewMode.MonthGrid;
+        MonthCalendarPanel.Visibility = isGrid ? Visibility.Visible : Visibility.Collapsed;
+        YearMonthPickerPanel.Visibility = isGrid ? Visibility.Collapsed : Visibility.Visible;
+        HeaderChevronIcon.Glyph = isGrid ? "\uE70D" : "\uE70E";
+        UpdateHeaderTitle();
+    }
+
+    private void UpdateHeaderTitle()
+    {
+        HeaderTitleText.Text = _viewMode switch
+        {
+            CalendarViewMode.MonthGrid => $"{_displayYear}年{_displayMonth}月",
+            CalendarViewMode.MonthPicker => $"{_pickerYear}年",
+            CalendarViewMode.YearPicker => $"{_pickerYearPageStart}年 - {Math.Min(MaxSupportedYear, _pickerYearPageStart + YearPageSize - 1)}年",
+            _ => $"{_displayYear}年{_displayMonth}月"
+        };
+    }
+
+    private void RefreshPickerItems()
+    {
+        if (_viewMode == CalendarViewMode.MonthPicker)
+        {
+            List<PickerItem> months = new(12);
+            for (int m = 1; m <= 12; m++)
+            {
+                months.Add(new PickerItem
+                {
+                    Value = m,
+                    Label = $"{m}月",
+                    IsHighlighted = _pickerYear == _displayYear && m == _displayMonth
+                });
+            }
+
+            PickerGridRepeater.ItemsSource = months;
+        }
+        else if (_viewMode == CalendarViewMode.YearPicker)
+        {
+            int endYear = Math.Min(MaxSupportedYear, _pickerYearPageStart + YearPageSize - 1);
+            int startYear = Math.Max(MinSupportedYear, endYear - YearPageSize + 1);
+            _pickerYearPageStart = startYear;
+
+            List<PickerItem> years = new(YearPageSize);
+            for (int y = startYear; y <= endYear; y++)
+            {
+                years.Add(new PickerItem
+                {
+                    Value = y,
+                    Label = $"{y}年",
+                    IsHighlighted = y == _pickerYear
+                });
+            }
+
+            PickerGridRepeater.ItemsSource = years;
+        }
+
+        UpdateHeaderTitle();
+    }
+
+    private void OnHeaderPickerButtonClick(object sender, RoutedEventArgs e)
+    {
+        switch (_viewMode)
+        {
+            case CalendarViewMode.MonthGrid:
+                SetViewMode(CalendarViewMode.MonthPicker);
+                break;
+
+            case CalendarViewMode.MonthPicker:
+                SetViewMode(CalendarViewMode.YearPicker);
+                break;
+
+            case CalendarViewMode.YearPicker:
+                SetViewMode(CalendarViewMode.MonthGrid);
+                break;
+        }
+    }
+
+    private void OnTodayButtonClick(object sender, RoutedEventArgs e)
+    {
+        JumpToToday();
+    }
+
+    private void OnPrevButtonClick(object sender, RoutedEventArgs e)
+    {
+        StepActiveView(-1);
+    }
+
+    private void OnNextButtonClick(object sender, RoutedEventArgs e)
+    {
+        StepActiveView(1);
+    }
+
+    private void StepActiveView(int direction)
+    {
+        switch (_viewMode)
+        {
+            case CalendarViewMode.MonthGrid:
+                StepMonth(direction);
+                break;
+
+            case CalendarViewMode.MonthPicker:
+                _pickerYear = ClampYear(_pickerYear + direction);
+                RefreshPickerItems();
+                break;
+
+            case CalendarViewMode.YearPicker:
+                _pickerYearPageStart = Math.Clamp(
+                    _pickerYearPageStart + direction * YearPageSize,
+                    MinSupportedYear,
+                    MaxSupportedYear - YearPageSize + 1);
+                RefreshPickerItems();
+                break;
+        }
+    }
+
+    private void OnMonthCalendarPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        int delta = e.GetCurrentPoint(MonthCalendarPanel).Properties.MouseWheelDelta;
+        if (delta == 0)
+        {
+            return;
+        }
+
+        if ((_monthWheelAccumulator > 0 && delta < 0) || (_monthWheelAccumulator < 0 && delta > 0))
+        {
+            _monthWheelAccumulator = 0;
+        }
+
+        _monthWheelAccumulator += delta;
+        if (Math.Abs(_monthWheelAccumulator) >= WheelDeltaThreshold)
+        {
+            int steps = _monthWheelAccumulator / WheelDeltaThreshold;
+            _monthWheelAccumulator %= WheelDeltaThreshold;
+            // 向上滚动（delta > 0）切换至上月，向下滚动（delta < 0）切换至下月
+            StepMonth(-steps);
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnPickerPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        int delta = e.GetCurrentPoint(YearMonthPickerPanel).Properties.MouseWheelDelta;
+        if (delta == 0)
+        {
+            return;
+        }
+
+        if ((_pickerWheelAccumulator > 0 && delta < 0) || (_pickerWheelAccumulator < 0 && delta > 0))
+        {
+            _pickerWheelAccumulator = 0;
+        }
+
+        _pickerWheelAccumulator += delta;
+        if (Math.Abs(_pickerWheelAccumulator) >= WheelDeltaThreshold)
+        {
+            int steps = _pickerWheelAccumulator / WheelDeltaThreshold;
+            _pickerWheelAccumulator %= WheelDeltaThreshold;
+            StepActiveView(steps > 0 ? -1 : 1);
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnDayCellTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: CalendarDayCell cell })
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        // 点击灰显的上月末或下月初补齐日期：自动切换到该日期所属月份并高亮选中该日
+        if (!cell.IsCurrentMonth)
+        {
+            int targetYear = cell.Date.Year;
+            if (targetYear is < MinSupportedYear or > MaxSupportedYear)
+            {
+                return;
+            }
+
+            NavigateToMonth(cell.Date.Year, cell.Date.Month, selectDate: cell.Date);
+            return;
+        }
+
+        // 点击本月日期：仅切换独立选中高亮态，保留「今天」标识
+        _selectedDate = cell.Date;
+        foreach (CalendarDayCell item in _currentCells)
+        {
+            item.IsSelected = item.Date == cell.Date;
+        }
+    }
+
+    private void OnPickerCellTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: PickerItem item })
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        if (_viewMode == CalendarViewMode.YearPicker)
+        {
+            _pickerYear = ClampYear(item.Value);
+            SetViewMode(CalendarViewMode.MonthPicker);
+        }
+        else if (_viewMode == CalendarViewMode.MonthPicker)
+        {
+            NavigateToMonth(_pickerYear, item.Value);
+        }
+    }
+
+    private void OnDayCellPointerEntered(object sender, PointerRoutedEventArgs e) =>
+        SetHoverLayerOpacity(sender, 1.0);
+
+    private void OnDayCellPointerExited(object sender, PointerRoutedEventArgs e) =>
+        SetHoverLayerOpacity(sender, 0.0);
+
+    private void OnPickerCellPointerEntered(object sender, PointerRoutedEventArgs e) =>
+        SetHoverLayerOpacity(sender, 1.0);
+
+    private void OnPickerCellPointerExited(object sender, PointerRoutedEventArgs e) =>
+        SetHoverLayerOpacity(sender, 0.0);
+
+    private static void SetHoverLayerOpacity(object sender, double opacity)
+    {
+        if (sender is Panel { Children.Count: > 0 } panel && panel.Children[0] is UIElement hoverLayer)
+        {
+            hoverLayer.Opacity = opacity;
+        }
     }
 
     private void PositionAtWorkAreaBottomRight()
@@ -177,22 +580,26 @@ public sealed partial class MainWindow : Window
 
     private void OnRootGridKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Escape)
+        if (e.Key == Windows.System.VirtualKey.Escape)
         {
             e.Handled = true;
+            if (_viewMode != CalendarViewMode.MonthGrid)
+            {
+                SetViewMode(CalendarViewMode.MonthGrid);
+                return;
+            }
+
             HideFlyout();
         }
     }
 
-    private static string FormatWeekDay(DayOfWeek dayOfWeek) => dayOfWeek switch
+    private static int ClampYear(int year) =>
+        Math.Clamp(year, MinSupportedYear, MaxSupportedYear);
+
+    private static int AlignYearPageStart(int year)
     {
-        DayOfWeek.Monday => "星期一",
-        DayOfWeek.Tuesday => "星期二",
-        DayOfWeek.Wednesday => "星期三",
-        DayOfWeek.Thursday => "星期四",
-        DayOfWeek.Friday => "星期五",
-        DayOfWeek.Saturday => "星期六",
-        DayOfWeek.Sunday => "星期日",
-        _ => string.Empty
-    };
+        int clamped = ClampYear(year);
+        int aligned = clamped - ((clamped - 2020) % YearPageSize + YearPageSize) % YearPageSize;
+        return Math.Clamp(aligned, MinSupportedYear, MaxSupportedYear - YearPageSize + 1);
+    }
 }

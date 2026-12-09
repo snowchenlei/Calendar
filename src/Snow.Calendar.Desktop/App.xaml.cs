@@ -29,6 +29,8 @@ public partial class App : Application
         _trayIconService = new TrayIconService();
         _trayIconService.LeftClicked += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ToggleRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
+        _trayIconService.ShowRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ShowFlyout);
+        _trayIconService.SystemTimeChanged += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.NotifySystemTimeChanged);
         _trayIconService.ExitRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(ExitApplication);
         _trayIconService.Initialize();
     }

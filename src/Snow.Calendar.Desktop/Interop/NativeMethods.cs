@@ -6,11 +6,20 @@ internal static class NativeMethods
 {
     public const int WM_NULL = 0x0000;
     public const int WM_DESTROY = 0x0002;
+    public const int WM_SYSCOLORCHANGE = 0x0015;
+    public const int WM_SETTINGCHANGE = 0x001A;
+    public const int WM_TIMECHANGE = 0x001E;
+    public const int WM_CONTEXTMENU = 0x007B;
     public const int WM_LBUTTONUP = 0x0202;
     public const int WM_RBUTTONUP = 0x0205;
-    public const int WM_CONTEXTMENU = 0x007B;
+    public const int WM_POWERBROADCAST = 0x0218;
+    public const int WM_DPICHANGED = 0x02E0;
+    public const int WM_THEMECHANGED = 0x031A;
     public const int WM_APP = 0x8000;
     public const int WM_TRAYICON = WM_APP + 1;
+    public const int WM_TRAY_REFRESH_THEME = WM_APP + 2;
+
+    public const uint ASFW_ANY = unchecked((uint)-1);
 
     public const uint NIM_ADD = 0x00000000;
     public const uint NIM_MODIFY = 0x00000001;
@@ -172,6 +181,12 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool AllowSetForegroundWindow(uint dwProcessId);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
