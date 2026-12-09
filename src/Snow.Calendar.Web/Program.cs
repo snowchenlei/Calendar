@@ -8,7 +8,10 @@ using Snow.Calendar.Common.Service;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<IFileProvider>(new PhysicalFileProvider(Directory.GetCurrentDirectory()));
+string fileRoot = Directory.Exists(Path.Combine(Directory.GetCurrentDirectory(), "Config"))
+    ? Directory.GetCurrentDirectory()
+    : AppContext.BaseDirectory;
+builder.Services.AddSingleton<IFileProvider>(new PhysicalFileProvider(fileRoot));
 builder.Services.AddTransient<Resource, DynamicResource>();
 builder.Services.AddTransient<ChineseCalendarInfo>();
 builder.Services.AddTransient<IDateHelper, DateHelper>();

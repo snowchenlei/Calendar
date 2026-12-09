@@ -20,21 +20,15 @@ namespace Snow.Calendar.Common.Model
         Weekend,
 
         /// <summary>
-        /// 节日
+        /// 法定放假日
         /// </summary>
-        [Description("节日")]
-        Holiday,
+        [Description("法定放假日")]
+        Holiday = 3,
 
         /// <summary>
-        /// 节日休息
+        /// 调休补班日
         /// </summary>
-        [Description("节日休息")]
-        HolidayRest,
-
-        /// <summary>
-        /// 补班
-        /// </summary>
-        [Description("补班")]
-        CompensationWork
+        [Description("调休补班日")]
+        CompensationWork = 5
     }
 }
