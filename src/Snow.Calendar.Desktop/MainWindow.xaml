@@ -346,6 +346,7 @@
                                         <TextBlock
                                             HorizontalAlignment="Center"
                                             FontSize="10"
+                                            FontWeight="Medium"
                                             Foreground="{ThemeResource CalendarSpecialSubtitleBrush}"
                                             MaxLines="1"
                                             Text="{x:Bind SubtitleText}"
