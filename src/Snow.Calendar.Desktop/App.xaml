@@ -11,7 +11,7 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="CalendarWeekendTextBrush" Color="#C93B3B" />
-                    <SolidColorBrush x:Key="CalendarSpecialSubtitleBrush" Color="#3C444F" />
+                    <SolidColorBrush x:Key="CalendarSpecialSubtitleBrush" Color="#4A8FD2" />
                     <SolidColorBrush x:Key="CalendarHolidayCellBgBrush" Color="#10D13438" />
                     <SolidColorBrush x:Key="CalendarHolidayBadgeBgBrush" Color="#1FD13438" />
                     <SolidColorBrush x:Key="CalendarHolidayBadgeFgBrush" Color="#C42B1C" />
@@ -22,7 +22,7 @@
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="CalendarWeekendTextBrush" Color="#F27B7B" />
-                    <SolidColorBrush x:Key="CalendarSpecialSubtitleBrush" Color="#D4D8DF" />
+                    <SolidColorBrush x:Key="CalendarSpecialSubtitleBrush" Color="#7CC4FA" />
                     <SolidColorBrush x:Key="CalendarHolidayCellBgBrush" Color="#18F27B7B" />
                     <SolidColorBrush x:Key="CalendarHolidayBadgeBgBrush" Color="#2EF27B7B" />
                     <SolidColorBrush x:Key="CalendarHolidayBadgeFgBrush" Color="#FF99A4" />
