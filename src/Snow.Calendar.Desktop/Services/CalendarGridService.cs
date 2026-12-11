@@ -103,20 +103,9 @@ public sealed class CalendarGridService(ICalendarService calendarService)
         int[] weekNumbers = new int[rowCount];
         for (int row = 0; row < rowCount; row++)
         {
-            int rowStart = row * ColumnsPerWeek;
-            DateTime anchorDate = dates[rowStart];
-
-            // 跨年周行按该行内属于当前浏览月份的首个日期计算周号（12 月末显示 53，1 月初显示 1）。
-            for (int col = 0; col < ColumnsPerWeek; col++)
-            {
-                if (isCurrentMonthFlags[rowStart + col])
-                {
-                    anchorDate = dates[rowStart + col];
-                    break;
-                }
-            }
-
-            weekNumbers[row] = Gregorian.GetWeekOfYear(anchorDate, CalendarWeekRule.FirstDay, firstDayOfWeek);
+            // 与 Windows 日历一致：采用 FirstDay 并按每行最后一天定年，包含 1 月 1 日的跨年周统一标为第 1 周。
+            DateTime rowEndDate = dates[row * ColumnsPerWeek + ColumnsPerWeek - 1];
+            weekNumbers[row] = Gregorian.GetWeekOfYear(rowEndDate, CalendarWeekRule.FirstDay, firstDayOfWeek);
         }
 
         return new MonthGridResult
