@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -18,6 +17,7 @@ public sealed partial class MainWindow : Window
     private const double BaseFlyoutWidthDip = 360;
     private const double WeekNumberColumnExtraWidthDip = 34;
     private const double BaseFlyoutHeightDip = 416;
+    // 6 行在 416 DIP 总高下经 ItemsStretch=Fill 分配后每行含间距约 54.5 DIP，以此作为动态行数步进以保持 4/5/6 行单格高度一致。
     private const double RowHeightStepDip = 54;
     private const double WorkAreaMarginDip = 12;
 
@@ -624,44 +624,21 @@ public sealed partial class MainWindow : Window
 
     private void PositionAtWorkAreaBottomRight(bool useCursorMonitor)
     {
-        IntPtr hMonitor = IntPtr.Zero;
-        if (useCursorMonitor && NativeMethods.GetCursorPos(out NativeMethods.POINT cursorPt))
-        {
-            hMonitor = NativeMethods.MonitorFromPoint(cursorPt, NativeMethods.MONITOR_DEFAULTTONEAREST);
-        }
-
-        if (hMonitor == IntPtr.Zero)
-        {
-            hMonitor = NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
-        }
-
-        if (hMonitor == IntPtr.Zero)
-        {
-            IntPtr taskbarHwnd = NativeMethods.FindWindowW("Shell_TrayWnd", null);
-            hMonitor = NativeMethods.MonitorFromWindow(
-                taskbarHwnd != IntPtr.Zero ? taskbarHwnd : _hwnd,
-                NativeMethods.MONITOR_DEFAULTTONEAREST);
-        }
-
-        var monitorInfo = new NativeMethods.MONITORINFO
-        {
-            cbSize = (uint)Marshal.SizeOf<NativeMethods.MONITORINFO>()
-        };
-
-        if (!NativeMethods.GetMonitorInfoW(hMonitor, ref monitorInfo))
+        if (!MonitorPlacementHelper.TryGetMonitorMetrics(
+                _hwnd,
+                preferCursorMonitor: useCursorMonitor,
+                out NativeMethods.RECT workArea,
+                out double scale))
         {
             return;
         }
-
-        uint dpi = NativeMethods.GetDpiForWindow(_hwnd);
-        double scale = (dpi == 0 ? 96u : dpi) / 96.0;
 
         int widthPx = (int)Math.Round(ComputeFlyoutWidthDip() * scale);
         int heightPx = (int)Math.Round(ComputeFlyoutHeightDip() * scale);
         int marginPx = (int)Math.Round(WorkAreaMarginDip * scale);
 
-        int x = monitorInfo.rcWork.Right - widthPx - marginPx;
-        int y = monitorInfo.rcWork.Bottom - heightPx - marginPx;
+        int x = workArea.Right - widthPx - marginPx;
+        int y = workArea.Bottom - heightPx - marginPx;
 
         AppWindow.MoveAndResize(new RectInt32(x, y, widthPx, heightPx));
     }

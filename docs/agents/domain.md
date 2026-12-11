@@ -20,7 +20,8 @@ Single-context repo:
 ├── docs/adr/
 │   ├── 0001-tray-only-almanac-flyout-scope.md
 │   ├── 0002-offline-first-shared-holiday-rules.md
-│   └── 0003-winui3-for-native-flyout-fidelity.md
+│   ├── 0003-winui3-for-native-flyout-fidelity.md
+│   └── 0004-standalone-settings-window.md
 └── src/
 ```
 

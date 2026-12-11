@@ -37,8 +37,6 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
 
     public bool IsInteractive => !IsPlaceholder;
 
-    public Visibility ContentVisibility => IsPlaceholder ? Visibility.Collapsed : Visibility.Visible;
-
     public bool IsSelected
     {
         get => _isSelected;

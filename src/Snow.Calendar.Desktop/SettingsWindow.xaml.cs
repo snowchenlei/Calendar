@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,9 +18,23 @@ public sealed partial class SettingsWindow : Window
     private const double WindowWidthDip = 480;
     private const double WindowHeightDip = 496;
 
+    private static readonly WeekStartDay[] WeekStartOptions =
+    [
+        WeekStartDay.Monday,
+        WeekStartDay.Sunday
+    ];
+
+    private static readonly AppThemeMode[] ThemeModeOptions =
+    [
+        AppThemeMode.System,
+        AppThemeMode.Light,
+        AppThemeMode.Dark
+    ];
+
     private readonly SettingsService _settingsService;
     private readonly IntPtr _hwnd;
     private bool _isSyncingUi;
+    private bool _isClosed;
 
     public SettingsWindow(SettingsService settingsService)
     {
@@ -72,44 +85,42 @@ public sealed partial class SettingsWindow : Window
 
     private void CenterOnCurrentMonitor()
     {
-        IntPtr hMonitor = IntPtr.Zero;
-        if (NativeMethods.GetCursorPos(out NativeMethods.POINT cursorPt))
-        {
-            hMonitor = NativeMethods.MonitorFromPoint(cursorPt, NativeMethods.MONITOR_DEFAULTTONEAREST);
-        }
-
-        if (hMonitor == IntPtr.Zero)
-        {
-            hMonitor = NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
-        }
-
-        var monitorInfo = new NativeMethods.MONITORINFO
-        {
-            cbSize = (uint)Marshal.SizeOf<NativeMethods.MONITORINFO>()
-        };
-
-        if (!NativeMethods.GetMonitorInfoW(hMonitor, ref monitorInfo))
+        if (!MonitorPlacementHelper.TryGetMonitorMetrics(
+                _hwnd,
+                preferCursorMonitor: true,
+                out NativeMethods.RECT workArea,
+                out double scale))
         {
             return;
         }
 
-        uint dpi = NativeMethods.GetDpiForWindow(_hwnd);
-        double scale = (dpi == 0 ? 96u : dpi) / 96.0;
-
         int widthPx = (int)Math.Round(WindowWidthDip * scale);
         int heightPx = (int)Math.Round(WindowHeightDip * scale);
 
-        int workWidth = monitorInfo.rcWork.Right - monitorInfo.rcWork.Left;
-        int workHeight = monitorInfo.rcWork.Bottom - monitorInfo.rcWork.Top;
-        int x = monitorInfo.rcWork.Left + Math.Max(0, (workWidth - widthPx) / 2);
-        int y = monitorInfo.rcWork.Top + Math.Max(0, (workHeight - heightPx) / 2);
+        int workWidth = workArea.Right - workArea.Left;
+        int workHeight = workArea.Bottom - workArea.Top;
+        int x = workArea.Left + Math.Max(0, (workWidth - widthPx) / 2);
+        int y = workArea.Top + Math.Max(0, (workHeight - heightPx) / 2);
 
         AppWindow.MoveAndResize(new RectInt32(x, y, widthPx, heightPx));
     }
 
     private void OnSettingsChanged(AppSettings updatedSettings)
     {
-        DispatcherQueue.TryEnqueue(() => SyncUiFromSettings(updatedSettings));
+        if (_isClosed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            SyncUiFromSettings(updatedSettings);
+        });
     }
 
     private void SyncUiFromSettings(AppSettings settings)
@@ -125,15 +136,10 @@ public sealed partial class SettingsWindow : Window
                 _ => TitleBarTheme.UseDefaultAppMode
             };
 
-            FirstDayOfWeekComboBox.SelectedIndex = settings.FirstDayOfWeek == WeekStartDay.Sunday ? 1 : 0;
+            FirstDayOfWeekComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(WeekStartOptions, settings.FirstDayOfWeek));
             ShowAdjacentMonthDaysToggle.IsOn = settings.ShowAdjacentMonthDays;
             ShowWeekNumbersToggle.IsOn = settings.ShowWeekNumbers;
-            ThemeModeComboBox.SelectedIndex = settings.ThemeMode switch
-            {
-                AppThemeMode.Light => 1,
-                AppThemeMode.Dark => 2,
-                _ => 0
-            };
+            ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
 
             ResetButton.IsEnabled = !settings.IsDefault();
         }
@@ -145,15 +151,13 @@ public sealed partial class SettingsWindow : Window
 
     private void OnFirstDayOfWeekSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingUi || FirstDayOfWeekComboBox.SelectedItem is not ComboBoxItem { Tag: string tag })
+        int index = FirstDayOfWeekComboBox.SelectedIndex;
+        if (_isSyncingUi || index < 0 || index >= WeekStartOptions.Length)
         {
             return;
         }
 
-        WeekStartDay weekStartDay = string.Equals(tag, nameof(WeekStartDay.Sunday), StringComparison.Ordinal)
-            ? WeekStartDay.Sunday
-            : WeekStartDay.Monday;
-
+        WeekStartDay weekStartDay = WeekStartOptions[index];
         _settingsService.Update(s => s.FirstDayOfWeek = weekStartDay);
     }
 
@@ -181,18 +185,13 @@ public sealed partial class SettingsWindow : Window
 
     private void OnThemeModeSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isSyncingUi || ThemeModeComboBox.SelectedItem is not ComboBoxItem { Tag: string tag })
+        int index = ThemeModeComboBox.SelectedIndex;
+        if (_isSyncingUi || index < 0 || index >= ThemeModeOptions.Length)
         {
             return;
         }
 
-        AppThemeMode themeMode = tag switch
-        {
-            nameof(AppThemeMode.Light) => AppThemeMode.Light,
-            nameof(AppThemeMode.Dark) => AppThemeMode.Dark,
-            _ => AppThemeMode.System
-        };
-
+        AppThemeMode themeMode = ThemeModeOptions[index];
         _settingsService.Update(s => s.ThemeMode = themeMode);
     }
 
@@ -203,6 +202,7 @@ public sealed partial class SettingsWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
+        _isClosed = true;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         Closed -= OnWindowClosed;
     }

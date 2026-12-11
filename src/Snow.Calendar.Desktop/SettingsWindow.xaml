@@ -93,8 +93,8 @@
                                 Width="116"
                                 VerticalAlignment="Center"
                                 SelectionChanged="OnFirstDayOfWeekSelectionChanged">
-                                <ComboBoxItem Content="周一" Tag="Monday" />
-                                <ComboBoxItem Content="周日" Tag="Sunday" />
+                                <ComboBoxItem Content="周一" />
+                                <ComboBoxItem Content="周日" />
                             </ComboBox>
                         </Grid>
                     </Border>
@@ -250,9 +250,9 @@
                                 Width="116"
                                 VerticalAlignment="Center"
                                 SelectionChanged="OnThemeModeSelectionChanged">
-                                <ComboBoxItem Content="跟随系统" Tag="System" />
-                                <ComboBoxItem Content="浅色" Tag="Light" />
-                                <ComboBoxItem Content="深色" Tag="Dark" />
+                                <ComboBoxItem Content="跟随系统" />
+                                <ComboBoxItem Content="浅色" />
+                                <ComboBoxItem Content="深色" />
                             </ComboBox>
                         </Grid>
                     </Border>

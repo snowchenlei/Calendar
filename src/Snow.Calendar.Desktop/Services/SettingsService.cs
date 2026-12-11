@@ -21,13 +21,8 @@ public sealed class SettingsService
     public event Action<AppSettings>? SettingsChanged;
 
     public SettingsService()
-        : this(GetDefaultSettingsFilePath())
     {
-    }
-
-    public SettingsService(string settingsFilePath)
-    {
-        _settingsFilePath = settingsFilePath;
+        _settingsFilePath = GetDefaultSettingsFilePath();
         _current = LoadFromDiskOrDefault();
     }
 
@@ -37,26 +32,22 @@ public sealed class SettingsService
     {
         AppSettings next = _current.Clone();
         mutate(next);
+        ApplyIfChanged(next);
+    }
 
+    public void ResetToDefaults()
+    {
+        ApplyIfChanged(AppSettings.CreateDefault());
+    }
+
+    private void ApplyIfChanged(AppSettings next)
+    {
         if (_current.ValueEquals(next))
         {
             return;
         }
 
         _current = next;
-        SaveToDiskSafe(_current);
-        SettingsChanged?.Invoke(_current.Clone());
-    }
-
-    public void ResetToDefaults()
-    {
-        AppSettings defaults = AppSettings.CreateDefault();
-        if (_current.ValueEquals(defaults))
-        {
-            return;
-        }
-
-        _current = defaults;
         SaveToDiskSafe(_current);
         SettingsChanged?.Invoke(_current.Clone());
     }
