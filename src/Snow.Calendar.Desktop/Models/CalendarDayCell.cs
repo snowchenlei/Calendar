@@ -66,8 +66,19 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
         _ => string.Empty
     };
 
+    /// <summary>
+    /// 周末常规双休日及法定放假日按休息日标红；调休补班日按工作日色显示。
+    /// </summary>
+    public bool IsRestDay => DayType is DayType.Weekend or DayType.Holiday;
+
     public Visibility TodayBackgroundVisibility =>
         IsToday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility HolidayCellBackgroundVisibility =>
+        !IsToday && DayType == DayType.Holiday ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility WorkCellBackgroundVisibility =>
+        !IsToday && DayType == DayType.CompensationWork ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility SelectedBorderVisibility =>
         IsSelected && !IsToday ? Visibility.Visible : Visibility.Collapsed;
@@ -75,8 +86,11 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
     public Visibility TodaySelectedBorderVisibility =>
         IsSelected && IsToday ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility NormalDayTextVisibility =>
-        !IsToday ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility NormalWorkdayTextVisibility =>
+        !IsToday && !IsRestDay ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility NormalRestDayTextVisibility =>
+        !IsToday && IsRestDay ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility TodayTextVisibility =>
         IsToday ? Visibility.Visible : Visibility.Collapsed;

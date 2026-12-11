@@ -8,6 +8,30 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="CalendarWeekendTextBrush" Color="#C93B3B" />
+                    <SolidColorBrush x:Key="CalendarSpecialSubtitleBrush" Color="#C44536" />
+                    <SolidColorBrush x:Key="CalendarHolidayCellBgBrush" Color="#10D13438" />
+                    <SolidColorBrush x:Key="CalendarHolidayBadgeBgBrush" Color="#1FD13438" />
+                    <SolidColorBrush x:Key="CalendarHolidayBadgeFgBrush" Color="#C42B1C" />
+                    <SolidColorBrush x:Key="CalendarWorkCellBgBrush" Color="#0C000000" />
+                    <SolidColorBrush x:Key="CalendarWorkBadgeBgBrush" Color="#18000000" />
+                    <SolidColorBrush x:Key="CalendarWorkBadgeFgBrush" Color="#4F555E" />
+                    <SolidColorBrush x:Key="CalendarTodayBadgeBgBrush" Color="#2EFFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="CalendarWeekendTextBrush" Color="#F27B7B" />
+                    <SolidColorBrush x:Key="CalendarSpecialSubtitleBrush" Color="#F08A7E" />
+                    <SolidColorBrush x:Key="CalendarHolidayCellBgBrush" Color="#18F27B7B" />
+                    <SolidColorBrush x:Key="CalendarHolidayBadgeBgBrush" Color="#2EF27B7B" />
+                    <SolidColorBrush x:Key="CalendarHolidayBadgeFgBrush" Color="#FF99A4" />
+                    <SolidColorBrush x:Key="CalendarWorkCellBgBrush" Color="#12FFFFFF" />
+                    <SolidColorBrush x:Key="CalendarWorkBadgeBgBrush" Color="#22FFFFFF" />
+                    <SolidColorBrush x:Key="CalendarWorkBadgeFgBrush" Color="#C8CDD5" />
+                    <SolidColorBrush x:Key="CalendarTodayBadgeBgBrush" Color="#26000000" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

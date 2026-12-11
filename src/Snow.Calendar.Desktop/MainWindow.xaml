@@ -172,7 +172,7 @@
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Foreground="{ThemeResource CalendarWeekendTextBrush}"
                                     Text="{x:Bind Label}"
                                     Visibility="{x:Bind WeekendVisibility}" />
                             </Grid>
@@ -262,6 +262,20 @@
                                     IsHitTestVisible="False"
                                     Opacity="0" />
 
+                                <!-- 法定放假日极淡暖红底板 -->
+                                <Border
+                                    Background="{ThemeResource CalendarHolidayCellBgBrush}"
+                                    CornerRadius="8"
+                                    IsHitTestVisible="False"
+                                    Visibility="{x:Bind HolidayCellBackgroundVisibility}" />
+
+                                <!-- 调休补班日极淡灰底板 -->
+                                <Border
+                                    Background="{ThemeResource CalendarWorkCellBgBrush}"
+                                    CornerRadius="8"
+                                    IsHitTestVisible="False"
+                                    Visibility="{x:Bind WorkCellBackgroundVisibility}" />
+
                                 <!-- 非「今天」日期的独立选中高亮态 -->
                                 <Border
                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
@@ -302,7 +316,14 @@
                                             FontWeight="SemiBold"
                                             Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                             Text="{x:Bind DayNumber}"
-                                            Visibility="{x:Bind NormalDayTextVisibility}" />
+                                            Visibility="{x:Bind NormalWorkdayTextVisibility}" />
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            FontSize="15"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource CalendarWeekendTextBrush}"
+                                            Text="{x:Bind DayNumber}"
+                                            Visibility="{x:Bind NormalRestDayTextVisibility}" />
                                         <TextBlock
                                             HorizontalAlignment="Center"
                                             FontSize="15"
@@ -325,7 +346,7 @@
                                         <TextBlock
                                             HorizontalAlignment="Center"
                                             FontSize="10"
-                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                            Foreground="{ThemeResource CalendarSpecialSubtitleBrush}"
                                             MaxLines="1"
                                             Text="{x:Bind SubtitleText}"
                                             TextTrimming="CharacterEllipsis"
@@ -343,30 +364,54 @@
                                     </Grid>
                                 </StackPanel>
 
-                                <!-- 右上角严格法定的「休」「班」角标 -->
+                                <!-- 右上角严格法定的「休」「班」微徽章 -->
                                 <Grid
-                                    Margin="0,2,4,0"
+                                    Margin="0,3,3,0"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
                                     IsHitTestVisible="False">
-                                    <TextBlock
-                                        FontSize="9"
-                                        FontWeight="Bold"
-                                        Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                        Text="{x:Bind BadgeText}"
-                                        Visibility="{x:Bind NormalHolidayBadgeVisibility}" />
-                                    <TextBlock
-                                        FontSize="9"
-                                        FontWeight="Bold"
-                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                        Text="{x:Bind BadgeText}"
-                                        Visibility="{x:Bind NormalWorkBadgeVisibility}" />
-                                    <TextBlock
-                                        FontSize="9"
-                                        FontWeight="Bold"
-                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                                        Text="{x:Bind BadgeText}"
-                                        Visibility="{x:Bind TodayBadgeVisibility}" />
+                                    <Border
+                                        Width="15"
+                                        Height="15"
+                                        Background="{ThemeResource CalendarHolidayBadgeBgBrush}"
+                                        CornerRadius="4"
+                                        Visibility="{x:Bind NormalHolidayBadgeVisibility}">
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontSize="9"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource CalendarHolidayBadgeFgBrush}"
+                                            Text="{x:Bind BadgeText}" />
+                                    </Border>
+                                    <Border
+                                        Width="15"
+                                        Height="15"
+                                        Background="{ThemeResource CalendarWorkBadgeBgBrush}"
+                                        CornerRadius="4"
+                                        Visibility="{x:Bind NormalWorkBadgeVisibility}">
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontSize="9"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource CalendarWorkBadgeFgBrush}"
+                                            Text="{x:Bind BadgeText}" />
+                                    </Border>
+                                    <Border
+                                        Width="15"
+                                        Height="15"
+                                        Background="{ThemeResource CalendarTodayBadgeBgBrush}"
+                                        CornerRadius="4"
+                                        Visibility="{x:Bind TodayBadgeVisibility}">
+                                        <TextBlock
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            FontSize="9"
+                                            FontWeight="SemiBold"
+                                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                            Text="{x:Bind BadgeText}" />
+                                    </Border>
                                 </Grid>
                             </Grid>
                         </DataTemplate>
