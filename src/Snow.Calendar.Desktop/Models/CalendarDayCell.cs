@@ -30,6 +30,10 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
 
     public required DayType DayType { get; init; }
 
+    public bool ShowRestBadge { get; init; }
+
+    public bool ShowWorkBadge { get; init; }
+
     /// <summary>
     /// 隐藏非本月补齐日期时，首末行内的非本月空位标记为不可交互占位格。
     /// </summary>
@@ -57,14 +61,11 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
     public double CellOpacity => IsPlaceholder ? 0.0 : (IsCurrentMonth ? 1.0 : 0.42);
 
     /// <summary>
-    /// 仅法定放假日标记「休」、调休补班日标记「班」，其余日期无角标。
+    /// 放假日或周末设置显示「休」、调休补班日显示「班」，其余日期无角标。
     /// </summary>
-    public string BadgeText => DayType switch
-    {
-        DayType.Holiday => "休",
-        DayType.CompensationWork => "班",
-        _ => string.Empty
-    };
+    public string BadgeText => ShowRestBadge
+        ? "休"
+        : (ShowWorkBadge ? "班" : string.Empty);
 
     /// <summary>
     /// 周末常规双休日及法定放假日按休息日标红；调休补班日按工作日色显示。
@@ -95,6 +96,11 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
     public Visibility TodayTextVisibility =>
         IsToday ? Visibility.Visible : Visibility.Collapsed;
 
+    public bool HasSubtitle => !string.IsNullOrWhiteSpace(SubtitleText);
+
+    public Visibility SubtitleContainerVisibility =>
+        HasSubtitle ? Visibility.Visible : Visibility.Collapsed;
+
     public Visibility NormalPlainSubtitleVisibility =>
         !IsToday && !IsSpecialSubtitle ? Visibility.Visible : Visibility.Collapsed;
 
@@ -102,13 +108,13 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
         !IsToday && IsSpecialSubtitle ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility NormalHolidayBadgeVisibility =>
-        !IsToday && DayType == DayType.Holiday ? Visibility.Visible : Visibility.Collapsed;
+        !IsToday && ShowRestBadge ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility NormalWorkBadgeVisibility =>
-        !IsToday && DayType == DayType.CompensationWork ? Visibility.Visible : Visibility.Collapsed;
+        !IsToday && ShowWorkBadge ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility TodayBadgeVisibility =>
-        IsToday && DayType is DayType.Holiday or DayType.CompensationWork
+        IsToday && (ShowRestBadge || ShowWorkBadge)
             ? Visibility.Visible
             : Visibility.Collapsed;
 

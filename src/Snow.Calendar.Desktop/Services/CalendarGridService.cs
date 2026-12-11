@@ -53,6 +53,7 @@ public sealed class CalendarGridService(ICalendarService calendarService)
         }
 
         List<CalendarDate> calendarDates = calendarService.GetCalendarDates(queryDates).ToList();
+        List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
         List<CalendarDayCell> cells = new(totalCells);
         int calendarDateIndex = 0;
 
@@ -83,7 +84,17 @@ public sealed class CalendarGridService(ICalendarService calendarService)
             CalendarDay day = calendarDate.CalendarDay;
             CalendarMonth lunarMonth = calendarDate.CalendarMonth;
 
-            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(day, lunarMonth);
+            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(day, lunarMonth, subtitleItems, settings);
+
+            bool isWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+            bool showAdjustments = settings.ShowHolidayAdjustments;
+            DayType effectiveDayType = showAdjustments
+                ? day.DayType
+                : (isWeekend ? DayType.Weekend : DayType.Workday);
+
+            bool isAdjustmentHoliday = showAdjustments && day.DayType == DayType.Holiday;
+            bool isAdjustmentWork = showAdjustments && day.DayType == DayType.CompensationWork;
+            bool isWeekendRest = !isAdjustmentWork && IsWeekendRestBadgeDay(date, settings.WeekendRestBadgeMode);
 
             cells.Add(new CalendarDayCell
             {
@@ -93,8 +104,10 @@ public sealed class CalendarGridService(ICalendarService calendarService)
                 IsSpecialSubtitle = isSpecialSubtitle,
                 IsCurrentMonth = isCurrentMonth,
                 IsToday = date.Date == today.Date,
-                IsWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday,
-                DayType = day.DayType,
+                IsWeekend = isWeekend,
+                DayType = effectiveDayType,
+                ShowRestBadge = isAdjustmentHoliday || isWeekendRest,
+                ShowWorkBadge = isAdjustmentWork,
                 IsPlaceholder = false,
                 IsSelected = selectedDate.HasValue && date.Date == selectedDate.Value.Date
             });
@@ -139,38 +152,96 @@ public sealed class CalendarGridService(ICalendarService calendarService)
                 new WeekdayHeaderItem { Label = "日", IsWeekend = true }
             };
 
-    /// <summary>
-    /// 严格按「二十四节气 > 农历传统节日 > 公历文化节日 > 周次节日 > 农历初一月份名 > 农历日」优先级取首项。
-    /// </summary>
-    private static (string Text, bool IsSpecial) ResolveSubtitle(CalendarDay day, CalendarMonth lunarMonth)
+    private static bool IsWeekendRestBadgeDay(DateTime date, WeekendRestBadgeMode mode) => mode switch
     {
-        if (!string.IsNullOrWhiteSpace(day.SolarTerm))
+        WeekendRestBadgeMode.Saturday => date.DayOfWeek == DayOfWeek.Saturday,
+        WeekendRestBadgeMode.Sunday => date.DayOfWeek == DayOfWeek.Sunday,
+        WeekendRestBadgeMode.AlternateWeeks => date.DayOfWeek == DayOfWeek.Sunday
+            || (date.DayOfWeek == DayOfWeek.Saturday && IsBigRestWeek(date)),
+        _ => false
+    };
+
+    private static bool IsBigRestWeek(DateTime date)
+    {
+        // 以 2024-01-01（周一）为第 0 周起点，偶数为大周（周六周日双休）、奇数为小周（仅周日休）。
+        int weekIndex = (int)Math.Floor((date.Date - new DateTime(2024, 1, 1)).TotalDays / 7.0);
+        return (weekIndex & 1) == 0;
+    }
+
+    /// <summary>
+    /// 按用户勾选状态与优先级顺序取首个命中的副标题项；若均未启用或无内容则返回空。
+    /// </summary>
+    private static (string Text, bool IsSpecial) ResolveSubtitle(
+        CalendarDay day,
+        CalendarMonth lunarMonth,
+        IReadOnlyList<SubtitleItemSetting> subtitleItems,
+        AppSettings settings)
+    {
+        foreach (SubtitleItemSetting item in subtitleItems)
         {
-            return (day.SolarTerm.Trim(), true);
+            if (!item.Enabled)
+            {
+                continue;
+            }
+
+            switch (item.Kind)
+            {
+                case SubtitleKind.SolarTerm:
+                    if (!string.IsNullOrWhiteSpace(day.SolarTerm))
+                    {
+                        return (day.SolarTerm.Trim(), true);
+                    }
+                    break;
+
+                case SubtitleKind.LunarHoliday:
+                    if (!string.IsNullOrWhiteSpace(day.LunarHoliday.Key))
+                    {
+                        string name = day.LunarHoliday.Key.Trim();
+                        if (settings.IsHolidayEnabled(SubtitleKind.LunarHoliday, name))
+                        {
+                            return (name, true);
+                        }
+                    }
+                    break;
+
+                case SubtitleKind.SolarHoliday:
+                    if (!string.IsNullOrWhiteSpace(day.SolarHoliday.Key))
+                    {
+                        string name = day.SolarHoliday.Key.Trim();
+                        if (settings.IsHolidayEnabled(SubtitleKind.SolarHoliday, name))
+                        {
+                            return (name, true);
+                        }
+                    }
+                    break;
+
+                case SubtitleKind.WeekHoliday:
+                    if (!string.IsNullOrWhiteSpace(day.WeekDayHoliday))
+                    {
+                        string name = day.WeekDayHoliday.Trim();
+                        if (settings.IsHolidayEnabled(SubtitleKind.WeekHoliday, name))
+                        {
+                            return (name, true);
+                        }
+                    }
+                    break;
+
+                case SubtitleKind.LunarDate:
+                    if (day.LunarDay == 1)
+                    {
+                        string monthName = lunarMonth.LunarMonthText.TrimStart('闰');
+                        string monthLabel = $"{(lunarMonth.IsLeapLunarMonth ? "闰" : string.Empty)}{monthName}月";
+                        return (monthLabel, false);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(day.LunarDayText))
+                    {
+                        return (day.LunarDayText.Trim(), false);
+                    }
+                    break;
+            }
         }
 
-        if (!string.IsNullOrWhiteSpace(day.LunarHoliday.Key))
-        {
-            return (day.LunarHoliday.Key.Trim(), true);
-        }
-
-        if (!string.IsNullOrWhiteSpace(day.SolarHoliday.Key))
-        {
-            return (day.SolarHoliday.Key.Trim(), true);
-        }
-
-        if (!string.IsNullOrWhiteSpace(day.WeekDayHoliday))
-        {
-            return (day.WeekDayHoliday.Trim(), true);
-        }
-
-        if (day.LunarDay == 1)
-        {
-            string monthName = lunarMonth.LunarMonthText.TrimStart('闰');
-            string monthLabel = $"{(lunarMonth.IsLeapLunarMonth ? "闰" : string.Empty)}{monthName}月";
-            return (monthLabel, false);
-        }
-
-        return (day.LunarDayText, false);
+        return (string.Empty, false);
     }
 }

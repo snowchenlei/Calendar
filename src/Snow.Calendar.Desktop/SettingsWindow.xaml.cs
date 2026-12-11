@@ -1,7 +1,11 @@
+using System.Collections.ObjectModel;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Snow.Calendar.Common;
+using Snow.Calendar.Common.Model;
 using Snow.Calendar.Desktop.Interop;
 using Snow.Calendar.Desktop.Models;
 using Snow.Calendar.Desktop.Services;
@@ -15,8 +19,8 @@ namespace Snow.Calendar.Desktop;
 /// </summary>
 public sealed partial class SettingsWindow : Window
 {
-    private const double WindowWidthDip = 480;
-    private const double WindowHeightDip = 496;
+    private const double WindowWidthDip = 700;
+    private const double WindowHeightDip = 580;
 
     private static readonly WeekStartDay[] WeekStartOptions =
     [
@@ -32,14 +36,20 @@ public sealed partial class SettingsWindow : Window
     ];
 
     private readonly SettingsService _settingsService;
+    private readonly Resource _resource;
     private readonly IntPtr _hwnd;
+    private readonly ObservableCollection<SubtitleSettingRow> _subtitleRows = [];
+    private HashSet<SubtitleKind>? _preSearchExpandedKinds;
     private bool _isSyncingUi;
     private bool _isClosed;
 
-    public SettingsWindow(SettingsService settingsService)
+    public SettingsWindow(SettingsService settingsService, Resource resource)
     {
         _settingsService = settingsService;
+        _resource = resource;
         InitializeComponent();
+
+        SubtitleListView.ItemsSource = _subtitleRows;
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigureWindow();
@@ -138,8 +148,14 @@ public sealed partial class SettingsWindow : Window
 
             FirstDayOfWeekComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(WeekStartOptions, settings.FirstDayOfWeek));
             ShowAdjacentMonthDaysToggle.IsOn = settings.ShowAdjacentMonthDays;
+            ShowHolidayAdjustmentsToggle.IsOn = settings.ShowHolidayAdjustments;
             ShowWeekNumbersToggle.IsOn = settings.ShowWeekNumbers;
+            SyncWeekendRestModeButtons(settings.WeekendRestBadgeMode);
+            AutoCloseOnFocusLostToggle.IsOn = settings.AutoCloseOnFocusLost;
+            AutoShowBottomToolbarOnHoverToggle.IsOn = settings.AutoShowBottomToolbarOnHover;
             ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
+
+            SyncSubtitleRows(settings);
 
             ResetButton.IsEnabled = !settings.IsDefault();
         }
@@ -147,6 +163,387 @@ public sealed partial class SettingsWindow : Window
         {
             _isSyncingUi = false;
         }
+    }
+
+    private void SyncSubtitleRows(AppSettings settings)
+    {
+        List<SubtitleItemSetting> normalized = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
+        bool sameOrder = _subtitleRows.Count == normalized.Count;
+        if (sameOrder)
+        {
+            for (int i = 0; i < normalized.Count; i++)
+            {
+                if (_subtitleRows[i].Kind != normalized[i].Kind)
+                {
+                    sameOrder = false;
+                    break;
+                }
+            }
+        }
+
+        if (sameOrder)
+        {
+            for (int i = 0; i < normalized.Count; i++)
+            {
+                SubtitleSettingRow row = _subtitleRows[i];
+                row.IsEnabled = normalized[i].Enabled;
+                row.UpdateOrder(i, normalized.Count);
+                foreach (HolidayOptionRow option in row.AllHolidayOptions)
+                {
+                    option.IsEnabled = settings.IsHolidayEnabled(row.Kind, option.Name);
+                }
+
+                row.NotifyHolidaySelectionChanged();
+            }
+
+            return;
+        }
+
+        _subtitleRows.Clear();
+        for (int i = 0; i < normalized.Count; i++)
+        {
+            SubtitleKind kind = normalized[i].Kind;
+            IReadOnlyList<HolidayOptionRow> holidayOptions = BuildHolidayOptions(kind, settings);
+            _subtitleRows.Add(new SubtitleSettingRow(
+                kind,
+                normalized[i].Enabled,
+                i + 1,
+                normalized.Count,
+                holidayOptions));
+        }
+
+        UpdateGlobalHolidaySearchResults();
+    }
+
+    private IReadOnlyList<HolidayOptionRow> BuildHolidayOptions(SubtitleKind kind, AppSettings settings)
+    {
+        List<HolidayOptionRow> options = [];
+        HashSet<string> seen = new(StringComparer.Ordinal);
+
+        switch (kind)
+        {
+            case SubtitleKind.LunarHoliday:
+                foreach (LunarHoliday item in _resource.LunarHoliday)
+                {
+                    string name = item.HolidayName?.Trim() ?? string.Empty;
+                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
+                    {
+                        continue;
+                    }
+
+                    string dateHint = $"农历{item.Month}月{item.Day}日";
+                    options.Add(new HolidayOptionRow(kind, name, dateHint, settings.IsHolidayEnabled(kind, name)));
+                }
+
+                // HolidayHelper 在未命中本地配置时会从 tyme4net 补充传统节日（如除夕）
+                if (seen.Add("除夕"))
+                {
+                    options.Add(new HolidayOptionRow(kind, "除夕", "腊月末", settings.IsHolidayEnabled(kind, "除夕")));
+                }
+                break;
+
+            case SubtitleKind.SolarHoliday:
+                foreach (SolarHoliday item in _resource.SolarHoliday)
+                {
+                    string name = item.HolidayName?.Trim() ?? string.Empty;
+                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
+                    {
+                        continue;
+                    }
+
+                    string dateHint = $"{item.Month:D2}-{item.Day:D2}";
+                    options.Add(new HolidayOptionRow(kind, name, dateHint, settings.IsHolidayEnabled(kind, name)));
+                }
+                break;
+
+            case SubtitleKind.WeekHoliday:
+                foreach (WeekHoliday item in _resource.WeekHoliday)
+                {
+                    string name = item.HolidayName?.Trim() ?? string.Empty;
+                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
+                    {
+                        continue;
+                    }
+
+                    string weekdayLabel = item.WeekDay switch
+                    {
+                        1 => "周日",
+                        2 => "周一",
+                        3 => "周二",
+                        4 => "周三",
+                        5 => "周四",
+                        6 => "周五",
+                        7 => "周六",
+                        _ => $"周{item.WeekDay}"
+                    };
+                    string dateHint = $"{item.Month}月第{item.WeekAtMonth}个{weekdayLabel}";
+                    options.Add(new HolidayOptionRow(kind, name, dateHint, settings.IsHolidayEnabled(kind, name)));
+                }
+                break;
+        }
+
+        return options;
+    }
+
+    private void CommitDisabledHolidays()
+    {
+        Dictionary<SubtitleKind, List<string>> disabled = [];
+        foreach (SubtitleSettingRow row in _subtitleRows)
+        {
+            if (!row.HasHolidayOptions)
+            {
+                continue;
+            }
+
+            List<string> disabledNames = row.AllHolidayOptions
+                .Where(option => !option.IsEnabled)
+                .Select(option => option.Name)
+                .ToList();
+
+            if (disabledNames.Count > 0)
+            {
+                disabled[row.Kind] = disabledNames;
+            }
+        }
+
+        _settingsService.Update(s => s.DisabledHolidays = disabled);
+    }
+
+    private void RefreshSubtitleRowOrder()
+    {
+        for (int i = 0; i < _subtitleRows.Count; i++)
+        {
+            _subtitleRows[i].UpdateOrder(i, _subtitleRows.Count);
+        }
+    }
+
+    private void CommitSubtitleSettings()
+    {
+        List<SubtitleItemSetting> nextItems = _subtitleRows
+            .Select(row => new SubtitleItemSetting
+            {
+                Kind = row.Kind,
+                Enabled = row.IsEnabled
+            })
+            .ToList();
+
+        _settingsService.Update(s => s.SubtitleItems = nextItems);
+    }
+
+    private void MoveSubtitleRow(SubtitleSettingRow row, int delta)
+    {
+        int currentIndex = _subtitleRows.IndexOf(row);
+        int targetIndex = currentIndex + delta;
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= _subtitleRows.Count)
+        {
+            return;
+        }
+
+        _subtitleRows.Move(currentIndex, targetIndex);
+        RefreshSubtitleRowOrder();
+        CommitSubtitleSettings();
+    }
+
+    private void OnSettingsNavigationSelectionChanged(
+        NavigationView sender,
+        NavigationViewSelectionChangedEventArgs args)
+    {
+        if (GeneralTabPanel is null || SubtitleTabPanel is null)
+        {
+            return;
+        }
+
+        bool showSubtitleTab = ReferenceEquals(args.SelectedItem, SubtitleNavItem);
+        GeneralTabPanel.Visibility = showSubtitleTab ? Visibility.Collapsed : Visibility.Visible;
+        SubtitleTabPanel.Visibility = showSubtitleTab ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnGlobalHolidaySearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateGlobalHolidaySearchResults();
+    }
+
+    private void OnClearGlobalHolidaySearchClick(object sender, RoutedEventArgs e)
+    {
+        GlobalHolidaySearchBox.Text = string.Empty;
+    }
+
+    private void UpdateGlobalHolidaySearchResults()
+    {
+        if (GlobalHolidaySearchBox is null
+            || SubtitleListView is null
+            || ClearGlobalSearchButton is null
+            || GlobalHolidaySearchCountText is null)
+        {
+            return;
+        }
+
+        string keyword = GlobalHolidaySearchBox.Text.Trim();
+        bool hasQuery = !string.IsNullOrEmpty(keyword);
+
+        ClearGlobalSearchButton.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
+        GlobalHolidaySearchCountText.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasQuery)
+        {
+            foreach (SubtitleSettingRow row in _subtitleRows)
+            {
+                if (row.HasHolidayOptions)
+                {
+                    row.SearchText = string.Empty;
+                }
+
+                if (_preSearchExpandedKinds is not null)
+                {
+                    row.IsExpanded = _preSearchExpandedKinds.Contains(row.Kind);
+                }
+            }
+
+            _preSearchExpandedKinds = null;
+            return;
+        }
+
+        _preSearchExpandedKinds ??= _subtitleRows
+            .Where(row => row.IsExpanded)
+            .Select(row => row.Kind)
+            .ToHashSet();
+
+        SubtitleSettingRow? firstMatchedRow = null;
+        int totalMatches = 0;
+
+        foreach (SubtitleSettingRow row in _subtitleRows)
+        {
+            if (!row.HasHolidayOptions)
+            {
+                row.IsExpanded = false;
+                continue;
+            }
+
+            row.SearchText = keyword;
+            int matchCount = row.FilteredHolidayOptions.Count;
+            bool hasMatch = matchCount > 0;
+            row.IsExpanded = hasMatch;
+
+            if (hasMatch)
+            {
+                totalMatches += matchCount;
+                firstMatchedRow ??= row;
+            }
+        }
+
+        GlobalHolidaySearchCountText.Text = totalMatches > 0
+            ? $"已展开匹配分类，共找到 {totalMatches} 个节日"
+            : $"未找到与“{keyword}”匹配的节日";
+
+        if (firstMatchedRow is not null)
+        {
+            SubtitleListView.UpdateLayout();
+            if (SubtitleListView.ContainerFromItem(firstMatchedRow) is UIElement container)
+            {
+                container.StartBringIntoView(new BringIntoViewOptions
+                {
+                    AnimationDesired = true,
+                    VerticalAlignmentRatio = 0.0
+                });
+            }
+        }
+    }
+
+    private void OnToggleHolidayExpandClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: SubtitleSettingRow row } || !row.HasHolidayOptions)
+        {
+            return;
+        }
+
+        row.IsExpanded = !row.IsExpanded;
+    }
+
+    private void OnHolidayOptionCheckBoxClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not CheckBox { Tag: HolidayOptionRow option } checkBox)
+        {
+            return;
+        }
+
+        option.IsEnabled = checkBox.IsChecked == true;
+        SubtitleSettingRow? parentRow = _subtitleRows.FirstOrDefault(r => r.Kind == option.CategoryKind);
+        parentRow?.NotifyHolidaySelectionChanged();
+        CommitDisabledHolidays();
+    }
+
+    private void OnSelectAllHolidaysClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row })
+        {
+            return;
+        }
+
+        foreach (HolidayOptionRow option in row.AllHolidayOptions)
+        {
+            option.IsEnabled = true;
+        }
+
+        row.NotifyHolidaySelectionChanged();
+        CommitDisabledHolidays();
+    }
+
+    private void OnClearAllHolidaysClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row })
+        {
+            return;
+        }
+
+        foreach (HolidayOptionRow option in row.AllHolidayOptions)
+        {
+            option.IsEnabled = false;
+        }
+
+        row.NotifyHolidaySelectionChanged();
+        CommitDisabledHolidays();
+    }
+
+    private void OnSubtitleCheckBoxClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not CheckBox { Tag: SubtitleSettingRow row } checkBox)
+        {
+            return;
+        }
+
+        row.IsEnabled = checkBox.IsChecked == true;
+        CommitSubtitleSettings();
+    }
+
+    private void OnMoveSubtitleUpClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row })
+        {
+            return;
+        }
+
+        MoveSubtitleRow(row, -1);
+    }
+
+    private void OnMoveSubtitleDownClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row })
+        {
+            return;
+        }
+
+        MoveSubtitleRow(row, 1);
+    }
+
+    private void OnSubtitleDragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        RefreshSubtitleRowOrder();
+        CommitSubtitleSettings();
     }
 
     private void OnFirstDayOfWeekSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -170,6 +567,59 @@ public sealed partial class SettingsWindow : Window
 
         bool isOn = ShowAdjacentMonthDaysToggle.IsOn;
         _settingsService.Update(s => s.ShowAdjacentMonthDays = isOn);
+    }
+
+    private void SyncWeekendRestModeButtons(WeekendRestBadgeMode mode)
+    {
+        WeekendRestNoneButton.IsChecked = mode == WeekendRestBadgeMode.None;
+        WeekendRestSaturdayButton.IsChecked = mode == WeekendRestBadgeMode.Saturday;
+        WeekendRestSundayButton.IsChecked = mode == WeekendRestBadgeMode.Sunday;
+        WeekendRestAlternateButton.IsChecked = mode == WeekendRestBadgeMode.AlternateWeeks;
+    }
+
+    private void OnShowHolidayAdjustmentsToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = ShowHolidayAdjustmentsToggle.IsOn;
+        _settingsService.Update(s => s.ShowHolidayAdjustments = isOn);
+    }
+
+    private void OnWeekendRestModeButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not ToggleButton { Tag: string tag }
+            || !Enum.TryParse(tag, ignoreCase: true, out WeekendRestBadgeMode mode))
+        {
+            return;
+        }
+
+        SyncWeekendRestModeButtons(mode);
+        _settingsService.Update(s => s.WeekendRestBadgeMode = mode);
+    }
+
+    private void OnAutoCloseOnFocusLostToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = AutoCloseOnFocusLostToggle.IsOn;
+        _settingsService.Update(s => s.AutoCloseOnFocusLost = isOn);
+    }
+
+    private void OnAutoShowBottomToolbarOnHoverToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = AutoShowBottomToolbarOnHoverToggle.IsOn;
+        _settingsService.Update(s => s.AutoShowBottomToolbarOnHover = isOn);
     }
 
     private void OnShowWeekNumbersToggled(object sender, RoutedEventArgs e)

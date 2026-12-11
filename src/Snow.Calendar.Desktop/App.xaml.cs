@@ -8,6 +8,7 @@ namespace Snow.Calendar.Desktop;
 public partial class App : Application
 {
     private SettingsService? _settingsService;
+    private Resource? _resource;
     private MainWindow? _mainWindow;
     private SettingsWindow? _settingsWindow;
     private TrayIconService? _trayIconService;
@@ -22,6 +23,7 @@ public partial class App : Application
         _settingsService = new SettingsService();
 
         Resource resource = new OfflineResource();
+        _resource = resource;
         IDayHelper dayHelper = new DayHelper();
         IHolidayHelper holidayHelper = new HolidayHelper(resource, dayHelper);
         Constellation constellation = new Constellation();
@@ -43,7 +45,7 @@ public partial class App : Application
 
     private void OpenSettingsWindow()
     {
-        if (_settingsService is null)
+        if (_settingsService is null || _resource is null)
         {
             return;
         }
@@ -54,7 +56,7 @@ public partial class App : Application
             return;
         }
 
-        SettingsWindow window = new(_settingsService);
+        SettingsWindow window = new(_settingsService, _resource);
         window.Closed += OnSettingsWindowClosed;
         _settingsWindow = window;
         window.BringToFront();

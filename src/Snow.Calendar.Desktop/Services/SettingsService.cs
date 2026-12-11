@@ -42,6 +42,9 @@ public sealed class SettingsService
 
     private void ApplyIfChanged(AppSettings next)
     {
+        next.SubtitleItems = AppSettings.NormalizeSubtitleItems(next.SubtitleItems);
+        next.DisabledHolidays = AppSettings.NormalizeDisabledHolidays(next.DisabledHolidays);
+
         if (_current.ValueEquals(next))
         {
             return;
@@ -90,16 +93,109 @@ public sealed class SettingsService
                 settings.ShowAdjacentMonthDays = showAdjacentElement.GetBoolean();
             }
 
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.ShowHolidayAdjustments), out JsonElement showAdjustmentsElement)
+                && showAdjustmentsElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.ShowHolidayAdjustments = showAdjustmentsElement.GetBoolean();
+            }
+
             if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.ShowWeekNumbers), out JsonElement showWeekNumbersElement)
                 && showWeekNumbersElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
             {
                 settings.ShowWeekNumbers = showWeekNumbersElement.GetBoolean();
             }
 
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.WeekendRestBadgeMode), out JsonElement weekendRestElement)
+                && TryParseEnum(weekendRestElement, out WeekendRestBadgeMode weekendRestMode))
+            {
+                settings.WeekendRestBadgeMode = weekendRestMode;
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.AutoCloseOnFocusLost), out JsonElement autoCloseElement)
+                && autoCloseElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.AutoCloseOnFocusLost = autoCloseElement.GetBoolean();
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.AutoShowBottomToolbarOnHover), out JsonElement autoShowFooterElement)
+                && autoShowFooterElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.AutoShowBottomToolbarOnHover = autoShowFooterElement.GetBoolean();
+            }
+
             if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.ThemeMode), out JsonElement themeElement)
                 && TryParseEnum(themeElement, out AppThemeMode themeMode))
             {
                 settings.ThemeMode = themeMode;
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.SubtitleItems), out JsonElement subtitleItemsElement)
+                && subtitleItemsElement.ValueKind == JsonValueKind.Array)
+            {
+                List<SubtitleItemSetting> parsedItems = [];
+                foreach (JsonElement itemElement in subtitleItemsElement.EnumerateArray())
+                {
+                    if (itemElement.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    if (!TryGetPropertyIgnoreCase(itemElement, nameof(SubtitleItemSetting.Kind), out JsonElement kindElement)
+                        || !TryParseEnum(kindElement, out SubtitleKind kind))
+                    {
+                        continue;
+                    }
+
+                    bool enabled = true;
+                    if (TryGetPropertyIgnoreCase(itemElement, nameof(SubtitleItemSetting.Enabled), out JsonElement enabledElement)
+                        && enabledElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    {
+                        enabled = enabledElement.GetBoolean();
+                    }
+
+                    parsedItems.Add(new SubtitleItemSetting
+                    {
+                        Kind = kind,
+                        Enabled = enabled
+                    });
+                }
+
+                settings.SubtitleItems = AppSettings.NormalizeSubtitleItems(parsedItems);
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DisabledHolidays), out JsonElement disabledElement)
+                && disabledElement.ValueKind == JsonValueKind.Object)
+            {
+                Dictionary<SubtitleKind, List<string>> parsedDisabled = [];
+                foreach (JsonProperty prop in disabledElement.EnumerateObject())
+                {
+                    if (!Enum.TryParse(prop.Name, ignoreCase: true, out SubtitleKind kind)
+                        || !Enum.IsDefined(kind)
+                        || prop.Value.ValueKind != JsonValueKind.Array)
+                    {
+                        continue;
+                    }
+
+                    List<string> names = [];
+                    foreach (JsonElement nameElement in prop.Value.EnumerateArray())
+                    {
+                        if (nameElement.ValueKind == JsonValueKind.String)
+                        {
+                            string? name = nameElement.GetString();
+                            if (!string.IsNullOrWhiteSpace(name))
+                            {
+                                names.Add(name.Trim());
+                            }
+                        }
+                    }
+
+                    if (names.Count > 0)
+                    {
+                        parsedDisabled[kind] = names;
+                    }
+                }
+
+                settings.DisabledHolidays = AppSettings.NormalizeDisabledHolidays(parsedDisabled);
             }
         }
         catch

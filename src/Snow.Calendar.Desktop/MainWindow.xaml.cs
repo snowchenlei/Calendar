@@ -16,7 +16,7 @@ public sealed partial class MainWindow : Window
 {
     private const double BaseFlyoutWidthDip = 368;
     private const double WeekNumberColumnExtraWidthDip = 34;
-    private const double BaseFlyoutHeightDip = 416;
+    private const double BaseFlyoutHeightDip = 450;
     // 6 行在 416 DIP 总高下经 ItemsStretch=Fill 分配后每行含间距约 54.5 DIP，以此作为动态行数步进以保持 4/5/6 行单格高度一致。
     private const double RowHeightStepDip = 54;
     private const double WorkAreaMarginDip = 12;
@@ -255,6 +255,10 @@ public sealed partial class MainWindow : Window
         Visibility weekVisibility = _settings.ShowWeekNumbers ? Visibility.Visible : Visibility.Collapsed;
         WeekNumberHeaderPanel.Visibility = weekVisibility;
         WeekNumberColumnPanel.Visibility = weekVisibility;
+
+        bool autoHideFooter = _settings.AutoShowBottomToolbarOnHover;
+        BottomToolbarContent.Opacity = autoHideFooter ? 0.0 : 1.0;
+        BottomToolbarContent.IsHitTestVisible = !autoHideFooter;
     }
 
     private void RefreshCalendarGrid()
@@ -442,6 +446,33 @@ public sealed partial class MainWindow : Window
     {
         HideFlyout();
         SettingsRequested?.Invoke();
+    }
+
+    private void OnHideFlyoutButtonClick(object sender, RoutedEventArgs e)
+    {
+        HideFlyout();
+    }
+
+    private void OnBottomToolbarPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_settings.AutoShowBottomToolbarOnHover)
+        {
+            return;
+        }
+
+        BottomToolbarContent.Opacity = 1.0;
+        BottomToolbarContent.IsHitTestVisible = true;
+    }
+
+    private void OnBottomToolbarPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_settings.AutoShowBottomToolbarOnHover)
+        {
+            return;
+        }
+
+        BottomToolbarContent.Opacity = 0.0;
+        BottomToolbarContent.IsHitTestVisible = false;
     }
 
     private void StepActiveView(int direction)
@@ -648,7 +679,10 @@ public sealed partial class MainWindow : Window
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
             _lastDeactivatedUtc = DateTime.UtcNow;
-            HideFlyout();
+            if (_settings.AutoCloseOnFocusLost)
+            {
+                HideFlyout();
+            }
         }
     }
 
