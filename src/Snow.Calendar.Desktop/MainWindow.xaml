@@ -157,7 +157,7 @@
                             MaximumRowsOrColumns="7"
                             MinColumnSpacing="2"
                             MinItemHeight="16"
-                            MinItemWidth="44"
+                            MinItemWidth="36"
                             Orientation="Horizontal" />
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
@@ -200,8 +200,8 @@
                             <UniformGridLayout
                                 ItemsStretch="Fill"
                                 MaximumRowsOrColumns="1"
-                                MinItemHeight="48"
-                                MinItemWidth="26"
+                                MinItemHeight="44"
+                                MinItemWidth="24"
                                 MinRowSpacing="2"
                                 Orientation="Horizontal" />
                         </ItemsRepeater.Layout>
@@ -239,8 +239,8 @@
                             ItemsStretch="Fill"
                             MaximumRowsOrColumns="7"
                             MinColumnSpacing="2"
-                            MinItemHeight="48"
-                            MinItemWidth="44"
+                            MinItemHeight="44"
+                            MinItemWidth="36"
                             MinRowSpacing="2"
                             Orientation="Horizontal" />
                     </ItemsRepeater.Layout>
@@ -388,8 +388,8 @@
                             ItemsStretch="Fill"
                             MaximumRowsOrColumns="4"
                             MinColumnSpacing="8"
-                            MinItemHeight="68"
-                            MinItemWidth="72"
+                            MinItemHeight="60"
+                            MinItemWidth="60"
                             MinRowSpacing="8"
                             Orientation="Horizontal" />
                     </ItemsRepeater.Layout>

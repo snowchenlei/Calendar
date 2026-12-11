@@ -14,7 +14,7 @@ namespace Snow.Calendar.Desktop;
 
 public sealed partial class MainWindow : Window
 {
-    private const double BaseFlyoutWidthDip = 360;
+    private const double BaseFlyoutWidthDip = 368;
     private const double WeekNumberColumnExtraWidthDip = 34;
     private const double BaseFlyoutHeightDip = 416;
     // 6 行在 416 DIP 总高下经 ItemsStretch=Fill 分配后每行含间距约 54.5 DIP，以此作为动态行数步进以保持 4/5/6 行单格高度一致。
