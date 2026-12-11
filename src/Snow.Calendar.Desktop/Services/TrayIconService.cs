@@ -17,6 +17,7 @@ public sealed class TrayIconService : IDisposable
     private const uint TrayIconId = 1;
     private const uint MenuIdToggle = 1001;
     private const uint MenuIdExit = 1002;
+    private const uint MenuIdSettings = 1003;
 
     private readonly NativeMethods.WndProcDelegate _wndProcDelegate;
     private readonly uint _taskbarCreatedMessage;
@@ -33,6 +34,7 @@ public sealed class TrayIconService : IDisposable
     public event Action? LeftClicked;
     public event Action? ToggleRequested;
     public event Action? ShowRequested;
+    public event Action? SettingsRequested;
     public event Action? SystemTimeChanged;
     public event Action? ExitRequested;
 
@@ -312,6 +314,8 @@ public sealed class TrayIconService : IDisposable
         try
         {
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdToggle, "显示/隐藏日历");
+            NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdSettings, "设置");
+            NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, string.Empty);
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdExit, "退出");
 
             NativeMethods.GetCursorPos(out NativeMethods.POINT pt);
@@ -330,6 +334,10 @@ public sealed class TrayIconService : IDisposable
             if (cmd == MenuIdToggle)
             {
                 ToggleRequested?.Invoke();
+            }
+            else if (cmd == MenuIdSettings)
+            {
+                SettingsRequested?.Invoke();
             }
             else if (cmd == MenuIdExit)
             {

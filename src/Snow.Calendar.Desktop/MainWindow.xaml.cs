@@ -15,8 +15,10 @@ namespace Snow.Calendar.Desktop;
 
 public sealed partial class MainWindow : Window
 {
-    private const double FlyoutWidthDip = 360;
-    private const double FlyoutHeightDip = 416;
+    private const double BaseFlyoutWidthDip = 360;
+    private const double WeekNumberColumnExtraWidthDip = 34;
+    private const double BaseFlyoutHeightDip = 416;
+    private const double RowHeightStepDip = 54;
     private const double WorkAreaMarginDip = 12;
 
     private const int MinSupportedYear = 1901;
@@ -32,9 +34,11 @@ public sealed partial class MainWindow : Window
     }
 
     private readonly CalendarGridService _gridService;
+    private readonly SettingsService _settingsService;
     private readonly IntPtr _hwnd;
     private readonly DispatcherQueueTimer _midnightTimer;
 
+    private AppSettings _settings;
     private DateTime _currentToday;
     private int _displayYear;
     private int _displayMonth;
@@ -45,14 +49,19 @@ public sealed partial class MainWindow : Window
     private int _pickerYearPageStart;
 
     private IReadOnlyList<CalendarDayCell> _currentCells = [];
+    private int _currentRowCount = CalendarGridService.MaxRowCount;
     private int _monthWheelAccumulator;
     private int _pickerWheelAccumulator;
     private DateTime _lastDeactivatedUtc = DateTime.MinValue;
     private bool _isExiting;
 
-    public MainWindow(CalendarGridService gridService)
+    public event Action? SettingsRequested;
+
+    public MainWindow(CalendarGridService gridService, SettingsService settingsService)
     {
         _gridService = gridService;
+        _settingsService = settingsService;
+        _settings = _settingsService.Current;
         InitializeComponent();
 
         _hwnd = WindowNative.GetWindowHandle(this);
@@ -65,8 +74,11 @@ public sealed partial class MainWindow : Window
         _pickerYear = _displayYear;
         _pickerYearPageStart = AlignYearPageStart(_displayYear);
 
+        ApplySettingsVisuals();
         RefreshCalendarGrid();
         UpdateViewModeUI();
+
+        _settingsService.SettingsChanged += OnSettingsChanged;
 
         _midnightTimer = DispatcherQueue.CreateTimer();
         _midnightTimer.IsRepeating = false;
@@ -103,7 +115,7 @@ public sealed partial class MainWindow : Window
             SetViewMode(CalendarViewMode.MonthGrid);
         }
 
-        PositionAtWorkAreaBottomRight();
+        PositionAtWorkAreaBottomRight(useCursorMonitor: true);
         AppWindow.Show(true);
         NativeMethods.SetForegroundWindow(_hwnd);
         RootGrid.Focus(FocusState.Programmatic);
@@ -126,6 +138,7 @@ public sealed partial class MainWindow : Window
     public void ForceClose()
     {
         _isExiting = true;
+        _settingsService.SettingsChanged -= OnSettingsChanged;
         _midnightTimer.Stop();
         Close();
     }
@@ -218,12 +231,48 @@ public sealed partial class MainWindow : Window
         _midnightTimer.Start();
     }
 
+    private void OnSettingsChanged(AppSettings updatedSettings)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isExiting)
+            {
+                return;
+            }
+
+            _settings = updatedSettings;
+            ApplySettingsVisuals();
+            RefreshCalendarGrid();
+            ResizeIfVisible();
+        });
+    }
+
+    private void ApplySettingsVisuals()
+    {
+        RootGrid.RequestedTheme = _settings.ToElementTheme();
+        WeekdayHeaderRepeater.ItemsSource = CalendarGridService.BuildWeekdayHeaders(_settings.FirstDayOfWeek);
+
+        Visibility weekVisibility = _settings.ShowWeekNumbers ? Visibility.Visible : Visibility.Collapsed;
+        WeekNumberHeaderPanel.Visibility = weekVisibility;
+        WeekNumberColumnPanel.Visibility = weekVisibility;
+    }
+
     private void RefreshCalendarGrid()
     {
         _currentToday = DateTime.Today;
-        _currentCells = _gridService.BuildMonthGrid(_displayYear, _displayMonth, _currentToday, _selectedDate);
+        MonthGridResult result = _gridService.BuildMonthGrid(
+            _displayYear,
+            _displayMonth,
+            _currentToday,
+            _selectedDate,
+            _settings);
+
+        _currentCells = result.Cells;
+        _currentRowCount = result.RowCount;
         CalendarGridRepeater.ItemsSource = _currentCells;
+        WeekNumbersRepeater.ItemsSource = result.WeekNumbers;
         UpdateHeaderTitle();
+        ResizeIfVisible();
     }
 
     private void NavigateToMonth(int year, int month, DateTime? selectDate = null)
@@ -302,6 +351,7 @@ public sealed partial class MainWindow : Window
         YearMonthPickerPanel.Visibility = isGrid ? Visibility.Collapsed : Visibility.Visible;
         HeaderChevronIcon.Glyph = isGrid ? "\uE70D" : "\uE70E";
         UpdateHeaderTitle();
+        ResizeIfVisible();
     }
 
     private void UpdateHeaderTitle()
@@ -388,6 +438,12 @@ public sealed partial class MainWindow : Window
         StepActiveView(1);
     }
 
+    private void OnSettingsButtonClick(object sender, RoutedEventArgs e)
+    {
+        HideFlyout();
+        SettingsRequested?.Invoke();
+    }
+
     private void StepActiveView(int direction)
     {
         switch (_viewMode)
@@ -462,7 +518,7 @@ public sealed partial class MainWindow : Window
 
     private void OnDayCellTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: CalendarDayCell cell })
+        if (sender is not FrameworkElement { Tag: CalendarDayCell cell } || cell.IsPlaceholder)
         {
             return;
         }
@@ -510,11 +566,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnDayCellPointerEntered(object sender, PointerRoutedEventArgs e) =>
-        SetHoverLayerOpacity(sender, 1.0);
+    private void OnDayCellPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: CalendarDayCell { IsPlaceholder: true } })
+        {
+            return;
+        }
 
-    private void OnDayCellPointerExited(object sender, PointerRoutedEventArgs e) =>
+        SetHoverLayerOpacity(sender, 1.0);
+    }
+
+    private void OnDayCellPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: CalendarDayCell { IsPlaceholder: true } })
+        {
+            return;
+        }
+
         SetHoverLayerOpacity(sender, 0.0);
+    }
 
     private void OnPickerCellPointerEntered(object sender, PointerRoutedEventArgs e) =>
         SetHoverLayerOpacity(sender, 1.0);
@@ -530,12 +600,39 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void PositionAtWorkAreaBottomRight()
+    private void ResizeIfVisible()
+    {
+        if (AppWindow.IsVisible)
+        {
+            PositionAtWorkAreaBottomRight(useCursorMonitor: false);
+        }
+    }
+
+    private double ComputeFlyoutWidthDip() =>
+        BaseFlyoutWidthDip + (_settings.ShowWeekNumbers ? WeekNumberColumnExtraWidthDip : 0);
+
+    private double ComputeFlyoutHeightDip()
+    {
+        if (_viewMode != CalendarViewMode.MonthGrid)
+        {
+            return BaseFlyoutHeightDip;
+        }
+
+        int collapsedRows = Math.Clamp(CalendarGridService.MaxRowCount - _currentRowCount, 0, 2);
+        return BaseFlyoutHeightDip - collapsedRows * RowHeightStepDip;
+    }
+
+    private void PositionAtWorkAreaBottomRight(bool useCursorMonitor)
     {
         IntPtr hMonitor = IntPtr.Zero;
-        if (NativeMethods.GetCursorPos(out NativeMethods.POINT cursorPt))
+        if (useCursorMonitor && NativeMethods.GetCursorPos(out NativeMethods.POINT cursorPt))
         {
             hMonitor = NativeMethods.MonitorFromPoint(cursorPt, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        }
+
+        if (hMonitor == IntPtr.Zero)
+        {
+            hMonitor = NativeMethods.MonitorFromWindow(_hwnd, NativeMethods.MONITOR_DEFAULTTONEAREST);
         }
 
         if (hMonitor == IntPtr.Zero)
@@ -559,8 +656,8 @@ public sealed partial class MainWindow : Window
         uint dpi = NativeMethods.GetDpiForWindow(_hwnd);
         double scale = (dpi == 0 ? 96u : dpi) / 96.0;
 
-        int widthPx = (int)Math.Round(FlyoutWidthDip * scale);
-        int heightPx = (int)Math.Round(FlyoutHeightDip * scale);
+        int widthPx = (int)Math.Round(ComputeFlyoutWidthDip() * scale);
+        int heightPx = (int)Math.Round(ComputeFlyoutHeightDip() * scale);
         int marginPx = (int)Math.Round(WorkAreaMarginDip * scale);
 
         int x = monitorInfo.rcWork.Right - widthPx - marginPx;

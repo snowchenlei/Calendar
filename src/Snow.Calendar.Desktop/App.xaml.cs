@@ -7,7 +7,9 @@ namespace Snow.Calendar.Desktop;
 
 public partial class App : Application
 {
+    private SettingsService? _settingsService;
     private MainWindow? _mainWindow;
+    private SettingsWindow? _settingsWindow;
     private TrayIconService? _trayIconService;
 
     public App()
@@ -17,6 +19,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        _settingsService = new SettingsService();
+
         Resource resource = new OfflineResource();
         IDayHelper dayHelper = new DayHelper();
         IHolidayHelper holidayHelper = new HolidayHelper(resource, dayHelper);
@@ -24,15 +28,49 @@ public partial class App : Application
         ICalendarService calendarService = new CalendarService(holidayHelper, constellation);
         CalendarGridService gridService = new CalendarGridService(calendarService);
 
-        _mainWindow = new MainWindow(gridService);
+        _mainWindow = new MainWindow(gridService, _settingsService);
+        _mainWindow.SettingsRequested += OpenSettingsWindow;
 
         _trayIconService = new TrayIconService();
         _trayIconService.LeftClicked += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ToggleRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ShowRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ShowFlyout);
+        _trayIconService.SettingsRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(OpenSettingsWindow);
         _trayIconService.SystemTimeChanged += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.NotifySystemTimeChanged);
         _trayIconService.ExitRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(ExitApplication);
         _trayIconService.Initialize();
+    }
+
+    private void OpenSettingsWindow()
+    {
+        if (_settingsService is null)
+        {
+            return;
+        }
+
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.BringToFront();
+            return;
+        }
+
+        SettingsWindow window = new(_settingsService);
+        window.Closed += OnSettingsWindowClosed;
+        _settingsWindow = window;
+        window.BringToFront();
+    }
+
+    private void OnSettingsWindowClosed(object sender, WindowEventArgs args)
+    {
+        if (sender is SettingsWindow window)
+        {
+            window.Closed -= OnSettingsWindowClosed;
+        }
+
+        if (ReferenceEquals(_settingsWindow, sender))
+        {
+            _settingsWindow = null;
+        }
     }
 
     private void ExitApplication()
@@ -40,8 +78,20 @@ public partial class App : Application
         _trayIconService?.Dispose();
         _trayIconService = null;
 
-        _mainWindow?.ForceClose();
-        _mainWindow = null;
+        if (_settingsWindow is not null)
+        {
+            SettingsWindow settingsWindow = _settingsWindow;
+            _settingsWindow = null;
+            settingsWindow.Closed -= OnSettingsWindowClosed;
+            settingsWindow.Close();
+        }
+
+        if (_mainWindow is not null)
+        {
+            _mainWindow.SettingsRequested -= OpenSettingsWindow;
+            _mainWindow.ForceClose();
+            _mainWindow = null;
+        }
 
         Exit();
     }

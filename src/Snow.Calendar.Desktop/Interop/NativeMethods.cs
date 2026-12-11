@@ -37,6 +37,7 @@ internal static class NativeMethods
     public const int SM_CYSMICON = 50;
 
     public const uint MF_STRING = 0x00000000;
+    public const uint MF_SEPARATOR = 0x00000800;
     public const uint TPM_RIGHTBUTTON = 0x0002;
     public const uint TPM_RETURNCMD = 0x0100;
     public const uint TPM_NONOTIFY = 0x0080;

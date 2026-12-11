@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Snow.Calendar.Desktop.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="RootGrid" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 自定义标题栏拖拽区 -->
+        <Grid
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            Padding="18,0,140,0"
+            Background="Transparent">
+            <StackPanel
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="10">
+                <FontIcon
+                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                    FontSize="15"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    Glyph="&#xE787;" />
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Text="设置" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 设置主体内容 -->
+        <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="20,4,20,20" Spacing="16">
+
+                <!-- 分组一：日历显示 -->
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        Margin="2,0,0,2"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="日历显示" />
+
+                    <!-- 1. 周起始日 -->
+                    <Border
+                        Padding="16,13"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="18"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE787;" />
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <TextBlock
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    Text="周起始日" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="设置月历每周的第一列"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+
+                            <ComboBox
+                                x:Name="FirstDayOfWeekComboBox"
+                                Grid.Column="2"
+                                Width="116"
+                                VerticalAlignment="Center"
+                                SelectionChanged="OnFirstDayOfWeekSelectionChanged">
+                                <ComboBoxItem Content="周一" Tag="Monday" />
+                                <ComboBoxItem Content="周日" Tag="Sunday" />
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- 2. 显示非本月补齐日期 -->
+                    <Border
+                        Padding="16,13"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="18"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE8A9;" />
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <TextBlock
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    Text="显示非本月补齐日期" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="关闭后仅按当月周数显示并折叠空白行"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+
+                            <ToggleSwitch
+                                x:Name="ShowAdjacentMonthDaysToggle"
+                                Grid.Column="2"
+                                MinWidth="0"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                OffContent="关"
+                                OnContent="开"
+                                Toggled="OnShowAdjacentMonthDaysToggled" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 3. 显示周数 -->
+                    <Border
+                        Padding="16,13"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="18"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE8FD;" />
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <TextBlock
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    Text="显示周数" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="在月历左侧显示年内周序号"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+
+                            <ToggleSwitch
+                                x:Name="ShowWeekNumbersToggle"
+                                Grid.Column="2"
+                                MinWidth="0"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                OffContent="关"
+                                OnContent="开"
+                                Toggled="OnShowWeekNumbersToggled" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- 分组二：外观 -->
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        Margin="2,0,0,2"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="外观" />
+
+                    <!-- 4. 应用主题 -->
+                    <Border
+                        Padding="16,13"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                FontSize="18"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE790;" />
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                                <TextBlock
+                                    FontSize="14"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    Text="应用主题" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="切换日历浮窗与设置窗口的明暗外观"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+
+                            <ComboBox
+                                x:Name="ThemeModeComboBox"
+                                Grid.Column="2"
+                                Width="116"
+                                VerticalAlignment="Center"
+                                SelectionChanged="OnThemeModeSelectionChanged">
+                                <ComboBoxItem Content="跟随系统" Tag="System" />
+                                <ComboBoxItem Content="浅色" Tag="Light" />
+                                <ComboBoxItem Content="深色" Tag="Dark" />
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- 底部操作区：恢复默认 -->
+                <Grid Margin="0,4,0,0">
+                    <Button
+                        x:Name="ResetButton"
+                        HorizontalAlignment="Right"
+                        Click="OnResetButtonClick"
+                        Content="恢复默认" />
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

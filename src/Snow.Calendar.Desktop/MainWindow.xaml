@@ -92,12 +92,29 @@
                         FontSize="12"
                         Glyph="&#xE70D;" />
                 </Button>
+
+                <Button
+                    x:Name="SettingsButton"
+                    Width="30"
+                    Height="30"
+                    Padding="0"
+                    AutomationProperties.Name="设置"
+                    Click="OnSettingsButtonClick"
+                    CornerRadius="6"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="设置">
+                    <FontIcon
+                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE713;" />
+                </Button>
             </StackPanel>
         </Grid>
 
         <!-- 主体区域：7×6 月历视图 与 快速年月选择面板 原位切换 -->
         <Grid Grid.Row="1">
-            <!-- 月历视图（星期表头 + 7×6 日期网格） -->
+            <!-- 月历视图（可选周数列 + 星期表头 + 动态 4–6 行日期网格） -->
             <Grid
                 x:Name="MonthCalendarPanel"
                 Background="Transparent"
@@ -106,32 +123,116 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                <!-- 周一为首列的星期表头 -->
-                <Grid Grid.Row="0" Margin="0,0,0,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Grid.Column="0" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="一" />
-                    <TextBlock Grid.Column="1" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="二" />
-                    <TextBlock Grid.Column="2" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="三" />
-                    <TextBlock Grid.Column="3" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="四" />
-                    <TextBlock Grid.Column="4" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="五" />
-                    <TextBlock Grid.Column="5" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text="六" />
-                    <TextBlock Grid.Column="6" HorizontalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Text="日" />
+                <!-- 左侧周数表头 -->
+                <Grid
+                    x:Name="WeekNumberHeaderPanel"
+                    Grid.Row="0"
+                    Grid.Column="0"
+                    Width="34"
+                    Margin="0,0,0,6"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        Width="26"
+                        HorizontalAlignment="Left"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Text="周"
+                        TextAlignment="Center" />
                 </Grid>
 
-                <!-- 7×6 月历网格（无悬停 ToolTip） -->
+                <!-- 动态星期表头（支持周一 / 周日起始） -->
+                <ItemsRepeater
+                    x:Name="WeekdayHeaderRepeater"
+                    Grid.Row="0"
+                    Grid.Column="1"
+                    Margin="0,0,0,6">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            ItemsStretch="Fill"
+                            MaximumRowsOrColumns="7"
+                            MinColumnSpacing="2"
+                            MinItemHeight="16"
+                            MinItemWidth="44"
+                            Orientation="Horizontal" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="models:WeekdayHeaderItem">
+                            <Grid>
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind Label}"
+                                    Visibility="{x:Bind WeekdayVisibility}" />
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind Label}"
+                                    Visibility="{x:Bind WeekendVisibility}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+                <!-- 左侧年内周序号列 -->
+                <Grid
+                    x:Name="WeekNumberColumnPanel"
+                    Grid.Row="1"
+                    Grid.Column="0"
+                    Width="34"
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="26" />
+                        <ColumnDefinition Width="8" />
+                    </Grid.ColumnDefinitions>
+
+                    <ItemsRepeater
+                        x:Name="WeekNumbersRepeater"
+                        Grid.Column="0"
+                        VerticalAlignment="Stretch">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout
+                                ItemsStretch="Fill"
+                                MaximumRowsOrColumns="1"
+                                MinItemHeight="48"
+                                MinItemWidth="26"
+                                MinRowSpacing="2"
+                                Orientation="Horizontal" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="x:Int32">
+                                <Grid>
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Text="{x:Bind}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+
+                    <Border
+                        Grid.Column="1"
+                        Width="1"
+                        Margin="2,4,5,4"
+                        HorizontalAlignment="Center"
+                        Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        IsHitTestVisible="False" />
+                </Grid>
+
+                <!-- 月历日期网格（无悬停 ToolTip） -->
                 <ItemsRepeater
                     x:Name="CalendarGridRepeater"
                     Grid.Row="1"
+                    Grid.Column="1"
                     VerticalAlignment="Stretch">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout
@@ -148,6 +249,7 @@
                             <Grid
                                 Background="Transparent"
                                 CornerRadius="8"
+                                IsHitTestVisible="{x:Bind IsInteractive}"
                                 Opacity="{x:Bind CellOpacity}"
                                 PointerEntered="OnDayCellPointerEntered"
                                 PointerExited="OnDayCellPointerExited"

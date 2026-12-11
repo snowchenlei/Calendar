@@ -30,6 +30,15 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
 
     public required DayType DayType { get; init; }
 
+    /// <summary>
+    /// 隐藏非本月补齐日期时，首末行内的非本月空位标记为不可交互占位格。
+    /// </summary>
+    public bool IsPlaceholder { get; init; }
+
+    public bool IsInteractive => !IsPlaceholder;
+
+    public Visibility ContentVisibility => IsPlaceholder ? Visibility.Collapsed : Visibility.Visible;
+
     public bool IsSelected
     {
         get => _isSelected;
@@ -47,7 +56,7 @@ public sealed class CalendarDayCell : INotifyPropertyChanged
         }
     }
 
-    public double CellOpacity => IsCurrentMonth ? 1.0 : 0.42;
+    public double CellOpacity => IsPlaceholder ? 0.0 : (IsCurrentMonth ? 1.0 : 0.42);
 
     /// <summary>
     /// 仅法定放假日标记「休」、调休补班日标记「班」，其余日期无角标。
