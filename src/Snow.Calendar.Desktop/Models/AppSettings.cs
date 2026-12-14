@@ -85,8 +85,6 @@ public sealed class AppSettings
 
     public bool AutoCloseOnFocusLost { get; set; } = true;
 
-    public bool AutoShowBottomToolbarOnHover { get; set; }
-
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
     public List<SubtitleItemSetting> SubtitleItems { get; set; } = CreateDefaultSubtitleItems();
@@ -196,7 +194,6 @@ public sealed class AppSettings
         ShowWeekNumbers = ShowWeekNumbers,
         WeekendRestBadgeMode = WeekendRestBadgeMode,
         AutoCloseOnFocusLost = AutoCloseOnFocusLost,
-        AutoShowBottomToolbarOnHover = AutoShowBottomToolbarOnHover,
         ThemeMode = ThemeMode,
         SubtitleItems = NormalizeSubtitleItems(SubtitleItems),
         DisabledHolidays = NormalizeDisabledHolidays(DisabledHolidays)
@@ -211,7 +208,6 @@ public sealed class AppSettings
             || ShowWeekNumbers != other.ShowWeekNumbers
             || WeekendRestBadgeMode != other.WeekendRestBadgeMode
             || AutoCloseOnFocusLost != other.AutoCloseOnFocusLost
-            || AutoShowBottomToolbarOnHover != other.AutoShowBottomToolbarOnHover
             || ThemeMode != other.ThemeMode)
         {
             return false;

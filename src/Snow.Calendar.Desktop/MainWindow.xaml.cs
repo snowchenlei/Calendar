@@ -16,9 +16,9 @@ public sealed partial class MainWindow : Window
 {
     private const double BaseFlyoutWidthDip = 368;
     private const double WeekNumberColumnExtraWidthDip = 34;
-    private const double BaseFlyoutHeightDip = 450;
-    // 6 行在 416 DIP 总高下经 ItemsStretch=Fill 分配后每行含间距约 54.5 DIP，以此作为动态行数步进以保持 4/5/6 行单格高度一致。
-    private const double RowHeightStepDip = 54;
+    private const double BaseFlyoutHeightDip = 392;
+    // 6 行日历实际渲染高度约为 392 DIP（每行含 2 DIP 间距约 48 DIP），以此作为动态行数步进以保持 4/5/6 行底部留白一致。
+    private const double RowHeightStepDip = 48;
     private const double WorkAreaMarginDip = 12;
 
     private const int MinSupportedYear = 1901;
@@ -49,6 +49,7 @@ public sealed partial class MainWindow : Window
     private int _pickerYearPageStart;
 
     private IReadOnlyList<CalendarDayCell> _currentCells = [];
+    private readonly List<Grid> _pickerCells = new(YearPageSize);
     private int _currentRowCount = CalendarGridService.MaxRowCount;
     private int _monthWheelAccumulator;
     private int _pickerWheelAccumulator;
@@ -66,6 +67,7 @@ public sealed partial class MainWindow : Window
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigureFlyoutWindow();
+        InitializePickerGridCells();
 
         _currentToday = DateTime.Today;
         _displayYear = _currentToday.Year;
@@ -255,10 +257,6 @@ public sealed partial class MainWindow : Window
         Visibility weekVisibility = _settings.ShowWeekNumbers ? Visibility.Visible : Visibility.Collapsed;
         WeekNumberHeaderPanel.Visibility = weekVisibility;
         WeekNumberColumnPanel.Visibility = weekVisibility;
-
-        bool autoHideFooter = _settings.AutoShowBottomToolbarOnHover;
-        BottomToolbarContent.Opacity = autoHideFooter ? 0.0 : 1.0;
-        BottomToolbarContent.IsHitTestVisible = !autoHideFooter;
     }
 
     private void RefreshCalendarGrid()
@@ -384,7 +382,7 @@ public sealed partial class MainWindow : Window
                 });
             }
 
-            PickerGridRepeater.ItemsSource = months;
+            ApplyPickerItems(months);
         }
         else if (_viewMode == CalendarViewMode.YearPicker)
         {
@@ -403,10 +401,43 @@ public sealed partial class MainWindow : Window
                 });
             }
 
-            PickerGridRepeater.ItemsSource = years;
+            ApplyPickerItems(years);
         }
 
         UpdateHeaderTitle();
+    }
+
+    private void InitializePickerGridCells()
+    {
+        var template = (DataTemplate)YearMonthPickerPanel.Resources["PickerCellTemplate"];
+        for (int i = 0; i < YearPageSize; i++)
+        {
+            var cellGrid = (Grid)template.LoadContent();
+            Grid.SetRow(cellGrid, i / 4);
+            Grid.SetColumn(cellGrid, i % 4);
+            YearMonthPickerPanel.Children.Add(cellGrid);
+            _pickerCells.Add(cellGrid);
+        }
+    }
+
+    private void ApplyPickerItems(IReadOnlyList<PickerItem> items)
+    {
+        for (int i = 0; i < _pickerCells.Count; i++)
+        {
+            Grid cellGrid = _pickerCells[i];
+            if (i >= items.Count)
+            {
+                cellGrid.Visibility = Visibility.Collapsed;
+                cellGrid.DataContext = null;
+                cellGrid.Tag = null;
+                continue;
+            }
+
+            PickerItem item = items[i];
+            cellGrid.Visibility = Visibility.Visible;
+            cellGrid.DataContext = item;
+            cellGrid.Tag = item;
+        }
     }
 
     private void OnHeaderPickerButtonClick(object sender, RoutedEventArgs e)
@@ -446,33 +477,6 @@ public sealed partial class MainWindow : Window
     {
         HideFlyout();
         SettingsRequested?.Invoke();
-    }
-
-    private void OnHideFlyoutButtonClick(object sender, RoutedEventArgs e)
-    {
-        HideFlyout();
-    }
-
-    private void OnBottomToolbarPointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        if (!_settings.AutoShowBottomToolbarOnHover)
-        {
-            return;
-        }
-
-        BottomToolbarContent.Opacity = 1.0;
-        BottomToolbarContent.IsHitTestVisible = true;
-    }
-
-    private void OnBottomToolbarPointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (!_settings.AutoShowBottomToolbarOnHover)
-        {
-            return;
-        }
-
-        BottomToolbarContent.Opacity = 0.0;
-        BottomToolbarContent.IsHitTestVisible = false;
     }
 
     private void StepActiveView(int direction)

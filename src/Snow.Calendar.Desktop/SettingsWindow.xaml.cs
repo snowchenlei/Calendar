@@ -154,7 +154,6 @@ public sealed partial class SettingsWindow : Window
             ShowWeekNumbersToggle.IsOn = settings.ShowWeekNumbers;
             SyncWeekendRestModeButtons(settings.WeekendRestBadgeMode);
             AutoCloseOnFocusLostToggle.IsOn = settings.AutoCloseOnFocusLost;
-            AutoShowBottomToolbarOnHoverToggle.IsOn = settings.AutoShowBottomToolbarOnHover;
             ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
             LaunchAtStartupToggle.IsOn = _startupService.IsEnabled();
 
@@ -612,17 +611,6 @@ public sealed partial class SettingsWindow : Window
 
         bool isOn = AutoCloseOnFocusLostToggle.IsOn;
         _settingsService.Update(s => s.AutoCloseOnFocusLost = isOn);
-    }
-
-    private void OnAutoShowBottomToolbarOnHoverToggled(object sender, RoutedEventArgs e)
-    {
-        if (_isSyncingUi)
-        {
-            return;
-        }
-
-        bool isOn = AutoShowBottomToolbarOnHoverToggle.IsOn;
-        _settingsService.Update(s => s.AutoShowBottomToolbarOnHover = isOn);
     }
 
     private void OnShowWeekNumbersToggled(object sender, RoutedEventArgs e)

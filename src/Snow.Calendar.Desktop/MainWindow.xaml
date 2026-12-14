@@ -13,7 +13,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 顶部极简控制栏：仅含年月快选触发标题、「今」按钮与上/下切换按钮 -->
@@ -77,7 +76,7 @@
                     <FontIcon
                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
                         FontSize="12"
-                        Glyph="&#xE70E;" />
+                        Glyph="&#xE76B;" />
                 </Button>
 
                 <Button
@@ -91,7 +90,7 @@
                     <FontIcon
                         FontFamily="{ThemeResource SymbolThemeFontFamily}"
                         FontSize="12"
-                        Glyph="&#xE70D;" />
+                        Glyph="&#xE76C;" />
                 </Button>
 
                 <Button
@@ -421,138 +420,64 @@
                 </ItemsRepeater>
             </Grid>
 
-            <!-- 快速年份与月份选择面板（4×3 宫格） -->
+            <!-- 快速年份与月份选择面板（4×3 宫格，全区域等分） -->
             <Grid
                 x:Name="YearMonthPickerPanel"
                 Background="Transparent"
+                ColumnSpacing="4"
                 PointerWheelChanged="OnPickerPointerWheelChanged"
+                RowSpacing="4"
                 Visibility="Collapsed">
-                <ItemsRepeater
-                    x:Name="PickerGridRepeater"
-                    VerticalAlignment="Stretch">
-                    <ItemsRepeater.Layout>
-                        <UniformGridLayout
-                            ItemsStretch="Fill"
-                            MaximumRowsOrColumns="4"
-                            MinColumnSpacing="8"
-                            MinItemHeight="60"
-                            MinItemWidth="60"
-                            MinRowSpacing="8"
-                            Orientation="Horizontal" />
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="models:PickerItem">
-                            <Grid
-                                Background="Transparent"
+                <Grid.Resources>
+                    <DataTemplate x:Key="PickerCellTemplate">
+                        <Grid
+                            Background="Transparent"
+                            CornerRadius="8"
+                            PointerEntered="OnPickerCellPointerEntered"
+                            PointerExited="OnPickerCellPointerExited"
+                            Tapped="OnPickerCellTapped">
+                            <Border
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                                 CornerRadius="8"
-                                PointerEntered="OnPickerCellPointerEntered"
-                                PointerExited="OnPickerCellPointerExited"
-                                Tag="{x:Bind}"
-                                Tapped="OnPickerCellTapped">
-                                <Border
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="8"
-                                    IsHitTestVisible="False"
-                                    Opacity="0" />
-                                <Border
-                                    Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                    CornerRadius="8"
-                                    IsHitTestVisible="False"
-                                    Visibility="{x:Bind HighlightVisibility}" />
-                                <TextBlock
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontSize="15"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                    IsHitTestVisible="False"
-                                    Text="{x:Bind Label}"
-                                    Visibility="{x:Bind NormalTextVisibility}" />
-                                <TextBlock
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontSize="15"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                                    IsHitTestVisible="False"
-                                    Text="{x:Bind Label}"
-                                    Visibility="{x:Bind HighlightVisibility}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
-            </Grid>
-        </Grid>
-
-        <!-- 底部快捷工具栏（支持鼠标经过自动显示） -->
-        <Grid
-            x:Name="BottomToolbarZone"
-            Grid.Row="2"
-            Height="34"
-            Padding="2,8,2,0"
-            Background="Transparent"
-            PointerEntered="OnBottomToolbarPointerEntered"
-            PointerExited="OnBottomToolbarPointerExited">
-            <Grid x:Name="BottomToolbarContent">
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                            <Border
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Visibility="{Binding HighlightVisibility}" />
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="15"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                IsHitTestVisible="False"
+                                Text="{Binding Label}"
+                                Visibility="{Binding NormalTextVisibility}" />
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="15"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                IsHitTestVisible="False"
+                                Text="{Binding Label}"
+                                Visibility="{Binding HighlightVisibility}" />
+                        </Grid>
+                    </DataTemplate>
+                </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-
-                <StackPanel
-                    Grid.Column="0"
-                    VerticalAlignment="Center"
-                    Orientation="Horizontal"
-                    Spacing="4">
-                    <Button
-                        Height="26"
-                        Padding="8,0"
-                        Click="OnTodayButtonClick"
-                        CornerRadius="6"
-                        FontSize="12"
-                        Style="{StaticResource SubtleButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon
-                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                FontSize="11"
-                                Glyph="&#xE787;" />
-                            <TextBlock VerticalAlignment="Center" Text="今天" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        Height="26"
-                        Padding="8,0"
-                        Click="OnSettingsButtonClick"
-                        CornerRadius="6"
-                        FontSize="12"
-                        Style="{StaticResource SubtleButtonStyle}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <FontIcon
-                                FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                FontSize="11"
-                                Glyph="&#xE713;" />
-                            <TextBlock VerticalAlignment="Center" Text="设置" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-
-                <Button
-                    Grid.Column="1"
-                    Height="26"
-                    Padding="8,0"
-                    Click="OnHideFlyoutButtonClick"
-                    CornerRadius="6"
-                    FontSize="12"
-                    Style="{StaticResource SubtleButtonStyle}"
-                    ToolTipService.ToolTip="关闭日历窗口">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <FontIcon
-                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                            FontSize="11"
-                            Glyph="&#xE8BB;" />
-                        <TextBlock VerticalAlignment="Center" Text="关闭" />
-                    </StackPanel>
-                </Button>
             </Grid>
         </Grid>
     </Grid>

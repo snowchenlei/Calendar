@@ -430,55 +430,6 @@
                                     Toggled="OnAutoCloseOnFocusLostToggled" />
                             </Grid>
                         </Border>
-
-                        <!-- 7. 鼠标经过底部工具按钮自动显示 -->
-                        <Border
-                            Padding="16,13"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8">
-                            <Grid ColumnSpacing="14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <FontIcon
-                                    Grid.Column="0"
-                                    VerticalAlignment="Center"
-                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                    FontSize="18"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE74C;" />
-
-                                <StackPanel
-                                    Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    Spacing="2">
-                                    <TextBlock
-                                        FontSize="14"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                        Text="鼠标经过底部工具按钮自动显示" />
-                                    <TextBlock
-                                        FontSize="12"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        Text="开启后底部快捷按钮默认隐藏，鼠标移入底部区域时显示"
-                                        TextWrapping="WrapWholeWords" />
-                                </StackPanel>
-
-                                <ToggleSwitch
-                                    x:Name="AutoShowBottomToolbarOnHoverToggle"
-                                    Grid.Column="2"
-                                    MinWidth="0"
-                                    Padding="0"
-                                    VerticalAlignment="Center"
-                                    OffContent="关"
-                                    OnContent="开"
-                                    Toggled="OnAutoShowBottomToolbarOnHoverToggled" />
-                            </Grid>
-                        </Border>
                     </StackPanel>
 
                     <!-- 分组二：外观 -->
