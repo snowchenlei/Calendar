@@ -3,11 +3,12 @@
 ################################################################################
 
 /src/.vs
+/src/.idea/
 /src/Snow.Calendar.Web/bin
 /src/Snow.Calendar.Web/obj
 /src/Snow.Calendar.Desktop/bin
 /src/Snow.Calendar.Desktop/obj
 .vshistory/
-/src/Snow.Calendar.Common/bin/Debug
+/src/Snow.Calendar.Common/bin
 /src/Snow.Calendar.Common/obj
 /artifacts/
