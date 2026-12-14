@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Snow.Calendar.Desktop.DesktopWidgetWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:Snow.Calendar.Desktop.Models">
+
+    <Grid
+        x:Name="RootGrid"
+        Padding="18,14,18,16"
+        Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 顶部控制栏（未锁定时按住空白或标题区可拖动挂件） -->
+        <Grid
+            x:Name="HeaderDragBar"
+            Grid.Row="0"
+            Margin="2,0,2,12"
+            Background="Transparent"
+            PointerCanceled="OnHeaderDragBarPointerEnded"
+            PointerCaptureLost="OnHeaderDragBarPointerEnded"
+            PointerMoved="OnHeaderDragBarPointerMoved"
+            PointerPressed="OnHeaderDragBarPointerPressed"
+            PointerReleased="OnHeaderDragBarPointerEnded">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                x:Name="HeaderTitleText"
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                FontSize="20"
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="4">
+                <Button
+                    x:Name="TodayButton"
+                    Height="34"
+                    MinWidth="36"
+                    Padding="9,0"
+                    Click="OnTodayButtonClick"
+                    Content="今"
+                    CornerRadius="6"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="回到今天" />
+
+                <Button
+                    x:Name="PrevButton"
+                    Width="34"
+                    Height="34"
+                    Padding="0"
+                    Click="OnPrevButtonClick"
+                    CornerRadius="6"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="上个月">
+                    <FontIcon
+                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                        FontSize="13"
+                        Glyph="&#xE76B;" />
+                </Button>
+
+                <Button
+                    x:Name="NextButton"
+                    Width="34"
+                    Height="34"
+                    Padding="0"
+                    Click="OnNextButtonClick"
+                    CornerRadius="6"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="下个月">
+                    <FontIcon
+                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                        FontSize="13"
+                        Glyph="&#xE76C;" />
+                </Button>
+
+                <Button
+                    x:Name="LockButton"
+                    Width="34"
+                    Height="34"
+                    Padding="0"
+                    AutomationProperties.Name="固定或取消固定挂件位置"
+                    Click="OnLockButtonClick"
+                    CornerRadius="6"
+                    Style="{StaticResource SubtleButtonStyle}">
+                    <Grid>
+                        <FontIcon
+                            x:Name="UnpinnedIcon"
+                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                            FontSize="14"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE718;" />
+                        <FontIcon
+                            x:Name="PinnedIcon"
+                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                            FontSize="14"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Glyph="&#xE840;"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- 月历主体区域 -->
+        <Grid
+            x:Name="MonthCalendarPanel"
+            Grid.Row="1"
+            Background="Transparent"
+            PointerWheelChanged="OnMonthCalendarPointerWheelChanged">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧周数表头 -->
+            <Grid
+                x:Name="WeekNumberHeaderPanel"
+                Grid.Row="0"
+                Grid.Column="0"
+                Width="38"
+                Margin="0,0,0,8"
+                Visibility="Collapsed">
+                <TextBlock
+                    Width="28"
+                    HorizontalAlignment="Left"
+                    FontSize="13.5"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Text="周"
+                    TextAlignment="Center" />
+            </Grid>
+
+            <!-- 动态星期表头 -->
+            <ItemsRepeater
+                x:Name="WeekdayHeaderRepeater"
+                Grid.Row="0"
+                Grid.Column="1"
+                Margin="0,0,0,8">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout
+                        ItemsStretch="Fill"
+                        MaximumRowsOrColumns="7"
+                        MinColumnSpacing="4"
+                        MinItemHeight="20"
+                        MinItemWidth="48"
+                        Orientation="Horizontal" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="models:WeekdayHeaderItem">
+                        <Grid>
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                FontSize="13.5"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind Label}"
+                                Visibility="{x:Bind WeekdayVisibility}" />
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                FontSize="13.5"
+                                Foreground="{ThemeResource CalendarWeekendTextBrush}"
+                                Text="{x:Bind Label}"
+                                Visibility="{x:Bind WeekendVisibility}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+
+            <!-- 左侧年内周序号列 -->
+            <Grid
+                x:Name="WeekNumberColumnPanel"
+                Grid.Row="1"
+                Grid.Column="0"
+                Width="38"
+                Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="10" />
+                </Grid.ColumnDefinitions>
+
+                <ItemsRepeater
+                    x:Name="WeekNumbersRepeater"
+                    Grid.Column="0"
+                    VerticalAlignment="Stretch">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            ItemsStretch="Fill"
+                            MaximumRowsOrColumns="1"
+                            MinItemHeight="56"
+                            MinItemWidth="26"
+                            MinRowSpacing="4"
+                            Orientation="Horizontal" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="x:Int32">
+                            <Grid>
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="12.5"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Text="{x:Bind}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+                <Border
+                    Grid.Column="1"
+                    Width="1"
+                    Margin="3,4,6,4"
+                    HorizontalAlignment="Center"
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    IsHitTestVisible="False" />
+            </Grid>
+
+            <!-- 月历日期网格 -->
+            <ItemsRepeater
+                x:Name="CalendarGridRepeater"
+                Grid.Row="1"
+                Grid.Column="1"
+                VerticalAlignment="Stretch">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout
+                        ItemsStretch="Fill"
+                        MaximumRowsOrColumns="7"
+                        MinColumnSpacing="4"
+                        MinItemHeight="56"
+                        MinItemWidth="48"
+                        MinRowSpacing="4"
+                        Orientation="Horizontal" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="models:CalendarDayCell">
+                        <Grid
+                            Background="Transparent"
+                            CornerRadius="10"
+                            IsHitTestVisible="{x:Bind IsInteractive}"
+                            Opacity="{x:Bind CellOpacity}"
+                            PointerEntered="OnDayCellPointerEntered"
+                            PointerExited="OnDayCellPointerExited"
+                            Tag="{x:Bind}"
+                            Tapped="OnDayCellTapped">
+                            <!-- 鼠标悬停微底色 -->
+                            <Border
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                CornerRadius="10"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+
+                            <!-- 法定放假日极淡暖红底板 -->
+                            <Border
+                                Background="{ThemeResource CalendarHolidayCellBgBrush}"
+                                CornerRadius="10"
+                                IsHitTestVisible="False"
+                                Visibility="{x:Bind HolidayCellBackgroundVisibility}" />
+
+                            <!-- 调休补班日极淡灰底板 -->
+                            <Border
+                                Background="{ThemeResource CalendarWorkCellBgBrush}"
+                                CornerRadius="10"
+                                IsHitTestVisible="False"
+                                Visibility="{x:Bind WorkCellBackgroundVisibility}" />
+
+                            <!-- 非「今天」日期的独立选中高亮态 -->
+                            <Border
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="10"
+                                IsHitTestVisible="False"
+                                Visibility="{x:Bind SelectedBorderVisibility, Mode=OneWay}" />
+
+                            <!-- 「今天」实心强调色高亮底板 -->
+                            <Border
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                CornerRadius="10"
+                                IsHitTestVisible="False"
+                                Visibility="{x:Bind TodayBackgroundVisibility}" />
+
+                            <!-- 「今天」同时被选中时的内环区分描边 -->
+                            <Border
+                                Margin="2.5"
+                                BorderBrush="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                BorderThickness="1.2"
+                                CornerRadius="7.5"
+                                IsHitTestVisible="False"
+                                Opacity="0.65"
+                                Visibility="{x:Bind TodaySelectedBorderVisibility, Mode=OneWay}" />
+
+                            <!-- 公历日号与高优先级单行副标签 -->
+                            <StackPanel
+                                Margin="2,4,2,3"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False"
+                                Spacing="1">
+                                <Grid>
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="18"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="{x:Bind DayNumber}"
+                                        Visibility="{x:Bind NormalWorkdayTextVisibility}" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="18"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource CalendarWeekendTextBrush}"
+                                        Text="{x:Bind DayNumber}"
+                                        Visibility="{x:Bind NormalRestDayTextVisibility}" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="18"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                        Text="{x:Bind DayNumber}"
+                                        Visibility="{x:Bind TodayTextVisibility}" />
+                                </Grid>
+
+                                <Grid MaxWidth="52" Visibility="{x:Bind SubtitleContainerVisibility}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="11.5"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        MaxLines="1"
+                                        Text="{x:Bind SubtitleText}"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap"
+                                        Visibility="{x:Bind NormalPlainSubtitleVisibility}" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="11.5"
+                                        FontWeight="Medium"
+                                        Foreground="{ThemeResource CalendarSpecialSubtitleBrush}"
+                                        MaxLines="1"
+                                        Text="{x:Bind SubtitleText}"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap"
+                                        Visibility="{x:Bind NormalSpecialSubtitleVisibility}" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="11.5"
+                                        Foreground="{ThemeResource TextOnAccentFillColorSecondaryBrush}"
+                                        MaxLines="1"
+                                        Text="{x:Bind SubtitleText}"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="NoWrap"
+                                        Visibility="{x:Bind TodayTextVisibility}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- 右上角「休」「班」微徽章 -->
+                            <Grid
+                                Margin="0,3,3,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                IsHitTestVisible="False">
+                                <Border
+                                    Width="17"
+                                    Height="17"
+                                    Background="{ThemeResource CalendarHolidayBadgeBgBrush}"
+                                    CornerRadius="4.5"
+                                    Visibility="{x:Bind NormalHolidayBadgeVisibility}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource CalendarHolidayBadgeFgBrush}"
+                                        Text="{x:Bind BadgeText}" />
+                                </Border>
+                                <Border
+                                    Width="17"
+                                    Height="17"
+                                    Background="{ThemeResource CalendarWorkBadgeBgBrush}"
+                                    CornerRadius="4.5"
+                                    Visibility="{x:Bind NormalWorkBadgeVisibility}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource CalendarWorkBadgeFgBrush}"
+                                        Text="{x:Bind BadgeText}" />
+                                </Border>
+                                <Border
+                                    Width="17"
+                                    Height="17"
+                                    Background="{ThemeResource CalendarTodayBadgeBgBrush}"
+                                    CornerRadius="4.5"
+                                    Visibility="{x:Bind TodayBadgeVisibility}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                        Text="{x:Bind BadgeText}" />
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </Grid>
+    </Grid>
+</Window>

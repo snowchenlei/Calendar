@@ -87,6 +87,18 @@ public sealed class AppSettings
 
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
+    public bool DesktopWidgetEnabled { get; set; } = true;
+
+    public bool DesktopWidgetLocked { get; set; }
+
+    public bool DesktopWidgetClickThrough { get; set; }
+
+    public int DesktopWidgetOpacity { get; set; } = 90;
+
+    public int? DesktopWidgetX { get; set; }
+
+    public int? DesktopWidgetY { get; set; }
+
     public List<SubtitleItemSetting> SubtitleItems { get; set; } = CreateDefaultSubtitleItems();
 
     /// <summary>
@@ -195,6 +207,12 @@ public sealed class AppSettings
         WeekendRestBadgeMode = WeekendRestBadgeMode,
         AutoCloseOnFocusLost = AutoCloseOnFocusLost,
         ThemeMode = ThemeMode,
+        DesktopWidgetEnabled = DesktopWidgetEnabled,
+        DesktopWidgetLocked = DesktopWidgetLocked,
+        DesktopWidgetClickThrough = DesktopWidgetClickThrough,
+        DesktopWidgetOpacity = Math.Clamp(DesktopWidgetOpacity, 30, 100),
+        DesktopWidgetX = DesktopWidgetX,
+        DesktopWidgetY = DesktopWidgetY,
         SubtitleItems = NormalizeSubtitleItems(SubtitleItems),
         DisabledHolidays = NormalizeDisabledHolidays(DisabledHolidays)
     };
@@ -208,7 +226,13 @@ public sealed class AppSettings
             || ShowWeekNumbers != other.ShowWeekNumbers
             || WeekendRestBadgeMode != other.WeekendRestBadgeMode
             || AutoCloseOnFocusLost != other.AutoCloseOnFocusLost
-            || ThemeMode != other.ThemeMode)
+            || ThemeMode != other.ThemeMode
+            || DesktopWidgetEnabled != other.DesktopWidgetEnabled
+            || DesktopWidgetLocked != other.DesktopWidgetLocked
+            || DesktopWidgetClickThrough != other.DesktopWidgetClickThrough
+            || Math.Clamp(DesktopWidgetOpacity, 30, 100) != Math.Clamp(other.DesktopWidgetOpacity, 30, 100)
+            || DesktopWidgetX != other.DesktopWidgetX
+            || DesktopWidgetY != other.DesktopWidgetY)
         {
             return false;
         }

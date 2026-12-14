@@ -11,6 +11,7 @@ public partial class App : Application
     private StartupService? _startupService;
     private Resource? _resource;
     private MainWindow? _mainWindow;
+    private DesktopWidgetWindow? _desktopWidgetWindow;
     private SettingsWindow? _settingsWindow;
     private TrayIconService? _trayIconService;
 
@@ -36,12 +37,29 @@ public partial class App : Application
         _mainWindow = new MainWindow(gridService, _settingsService);
         _mainWindow.SettingsRequested += OpenSettingsWindow;
 
+        _desktopWidgetWindow = new DesktopWidgetWindow(gridService, _settingsService);
+
         _trayIconService = new TrayIconService();
+        _trayIconService.GetDesktopWidgetState = () =>
+        {
+            Models.AppSettings current = _settingsService.Current;
+            return (current.DesktopWidgetEnabled, current.DesktopWidgetLocked, current.DesktopWidgetClickThrough);
+        };
         _trayIconService.LeftClicked += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ToggleRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ShowRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ShowFlyout);
+        _trayIconService.ToggleDesktopWidgetRequested += () =>
+            _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetEnabled = !s.DesktopWidgetEnabled));
+        _trayIconService.ToggleDesktopWidgetLockRequested += () =>
+            _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetLocked = !s.DesktopWidgetLocked));
+        _trayIconService.ToggleDesktopWidgetClickThroughRequested += () =>
+            _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetClickThrough = !s.DesktopWidgetClickThrough));
         _trayIconService.SettingsRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(OpenSettingsWindow);
-        _trayIconService.SystemTimeChanged += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.NotifySystemTimeChanged);
+        _trayIconService.SystemTimeChanged += () => _mainWindow.DispatcherQueue.TryEnqueue(() =>
+        {
+            _mainWindow.NotifySystemTimeChanged();
+            _desktopWidgetWindow?.NotifySystemTimeChanged();
+        });
         _trayIconService.ExitRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(ExitApplication);
         _trayIconService.Initialize();
     }
@@ -89,6 +107,12 @@ public partial class App : Application
             _settingsWindow = null;
             settingsWindow.Closed -= OnSettingsWindowClosed;
             settingsWindow.Close();
+        }
+
+        if (_desktopWidgetWindow is not null)
+        {
+            _desktopWidgetWindow.ForceClose();
+            _desktopWidgetWindow = null;
         }
 
         if (_mainWindow is not null)

@@ -57,10 +57,24 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem
+                    x:Name="CalendarNavItem"
+                    Content="日历显示">
+                    <NavigationViewItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE787;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
                     x:Name="SubtitleNavItem"
                     Content="副标题">
                     <NavigationViewItem.Icon>
                         <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8FD;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem
+                    x:Name="DesktopWidgetNavItem"
+                    Content="桌面挂件">
+                    <NavigationViewItem.Icon>
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE7F4;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -80,14 +94,202 @@
                 VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="20,14,20,16" Spacing="16">
 
-                    <!-- 分组一：日历显示 -->
+                    <!-- 分组一：外观 -->
                     <StackPanel Spacing="8">
                         <TextBlock
                             Margin="2,0,0,2"
                             FontSize="13"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="日历显示" />
+                            Text="外观" />
+
+                        <!-- 应用主题 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE790;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="应用主题" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="切换日历浮窗与设置窗口的明暗外观"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ComboBox
+                                    x:Name="ThemeModeComboBox"
+                                    Grid.Column="2"
+                                    Width="116"
+                                    VerticalAlignment="Center"
+                                    SelectionChanged="OnThemeModeSelectionChanged">
+                                    <ComboBoxItem Content="跟随系统" />
+                                    <ComboBoxItem Content="浅色" />
+                                    <ComboBoxItem Content="深色" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 分组二：窗口与交互 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock
+                            Margin="2,0,0,2"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="窗口与交互" />
+
+                        <!-- 失去焦点自动关闭日历窗口 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE8A7;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="失去焦点自动关闭日历窗口" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="点击日历外部区域时自动隐藏日历浮窗"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ToggleSwitch
+                                    x:Name="AutoCloseOnFocusLostToggle"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    OffContent="关"
+                                    OnContent="开"
+                                    Toggled="OnAutoCloseOnFocusLostToggled" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 分组三：系统 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock
+                            Margin="2,0,0,2"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="系统" />
+
+                        <!-- 开机自动启动 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE7E8;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="开机自动启动" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="登录 Windows 时自动在系统托盘静默运行"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ToggleSwitch
+                                    x:Name="LaunchAtStartupToggle"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    OffContent="关"
+                                    OnContent="开"
+                                    Toggled="OnLaunchAtStartupToggled" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 标签页二：日历显示 -->
+            <ScrollViewer
+                x:Name="CalendarTabPanel"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="Collapsed">
+                <StackPanel Padding="20,14,20,16" Spacing="16">
+
+                    <!-- 分组一：月历布局 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock
+                            Margin="2,0,0,2"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="月历布局" />
 
                         <!-- 1. 周起始日 -->
                         <Border
@@ -235,6 +437,16 @@
                                     Toggled="OnShowWeekNumbersToggled" />
                             </Grid>
                         </Border>
+                    </StackPanel>
+
+                    <!-- 分组二：节假日与休息日 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock
+                            Margin="2,0,0,2"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="节假日与休息日" />
 
                         <!-- 4. 显示调休安排 -->
                         <Border
@@ -372,17 +584,27 @@
                             </Grid>
                         </Border>
                     </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
-                    <!-- 分组二：窗口与交互 -->
+            <!-- 标签页四：桌面挂件 -->
+            <ScrollViewer
+                x:Name="DesktopWidgetTabPanel"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="Collapsed">
+                <StackPanel Padding="20,14,20,16" Spacing="16">
+
+                    <!-- 分组一：基础设置 -->
                     <StackPanel Spacing="8">
                         <TextBlock
                             Margin="2,0,0,2"
                             FontSize="13"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="窗口与交互" />
+                            Text="基础设置" />
 
-                        <!-- 6. 失去焦点自动关闭日历窗口 -->
+                        <!-- 启用桌面挂件 -->
                         <Border
                             Padding="16,13"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -402,7 +624,7 @@
                                     FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                     FontSize="18"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE8A7;" />
+                                    Glyph="&#xE7F4;" />
 
                                 <StackPanel
                                     Grid.Column="1"
@@ -411,37 +633,27 @@
                                     <TextBlock
                                         FontSize="14"
                                         Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                        Text="失去焦点自动关闭日历窗口" />
+                                        Text="显示桌面日历挂件" />
                                     <TextBlock
                                         FontSize="12"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        Text="点击日历外部区域时自动隐藏日历浮窗"
+                                        Text="在桌面底层常驻显示月历卡片，不遮挡其他窗口"
                                         TextWrapping="WrapWholeWords" />
                                 </StackPanel>
 
                                 <ToggleSwitch
-                                    x:Name="AutoCloseOnFocusLostToggle"
+                                    x:Name="DesktopWidgetEnabledToggle"
                                     Grid.Column="2"
                                     MinWidth="0"
                                     Padding="0"
                                     VerticalAlignment="Center"
                                     OffContent="关"
                                     OnContent="开"
-                                    Toggled="OnAutoCloseOnFocusLostToggled" />
+                                    Toggled="OnDesktopWidgetEnabledToggled" />
                             </Grid>
                         </Border>
-                    </StackPanel>
 
-                    <!-- 分组二：外观 -->
-                    <StackPanel Spacing="8">
-                        <TextBlock
-                            Margin="2,0,0,2"
-                            FontSize="13"
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="外观" />
-
-                        <!-- 4. 应用主题 -->
+                        <!-- 不透明度 -->
                         <Border
                             Padding="16,13"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -461,7 +673,7 @@
                                     FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                     FontSize="18"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE790;" />
+                                    Glyph="&#xE793;" />
 
                                 <StackPanel
                                     Grid.Column="1"
@@ -470,38 +682,50 @@
                                     <TextBlock
                                         FontSize="14"
                                         Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                        Text="应用主题" />
+                                        Text="挂件不透明度" />
                                     <TextBlock
                                         FontSize="12"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        Text="切换日历浮窗与设置窗口的明暗外观"
+                                        Text="调节桌面挂件的整体透明度"
                                         TextWrapping="WrapWholeWords" />
                                 </StackPanel>
 
-                                <ComboBox
-                                    x:Name="ThemeModeComboBox"
+                                <StackPanel
                                     Grid.Column="2"
-                                    Width="116"
                                     VerticalAlignment="Center"
-                                    SelectionChanged="OnThemeModeSelectionChanged">
-                                    <ComboBoxItem Content="跟随系统" />
-                                    <ComboBoxItem Content="浅色" />
-                                    <ComboBoxItem Content="深色" />
-                                </ComboBox>
+                                    Orientation="Horizontal"
+                                    Spacing="10">
+                                    <Slider
+                                        x:Name="DesktopWidgetOpacitySlider"
+                                        Width="120"
+                                        VerticalAlignment="Center"
+                                        IsThumbToolTipEnabled="False"
+                                        Maximum="100"
+                                        Minimum="30"
+                                        StepFrequency="5"
+                                        ValueChanged="OnDesktopWidgetOpacityValueChanged" />
+                                    <TextBlock
+                                        x:Name="DesktopWidgetOpacityText"
+                                        Width="38"
+                                        VerticalAlignment="Center"
+                                        FontSize="13"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextAlignment="Right" />
+                                </StackPanel>
                             </Grid>
                         </Border>
                     </StackPanel>
 
-                    <!-- 分组四：系统 -->
+                    <!-- 分组二：位置与交互 -->
                     <StackPanel Spacing="8">
                         <TextBlock
                             Margin="2,0,0,2"
                             FontSize="13"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="系统" />
+                            Text="位置与交互" />
 
-                        <!-- 开机自动启动 -->
+                        <!-- 固定挂件位置 -->
                         <Border
                             Padding="16,13"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -521,7 +745,7 @@
                                     FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                     FontSize="18"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE7E8;" />
+                                    Glyph="&#xE718;" />
 
                                 <StackPanel
                                     Grid.Column="1"
@@ -530,30 +754,125 @@
                                     <TextBlock
                                         FontSize="14"
                                         Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                        Text="开机自动启动" />
+                                        Text="固定挂件位置" />
                                     <TextBlock
                                         FontSize="12"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        Text="登录 Windows 时自动在系统托盘静默运行"
+                                        Text="固定后禁止拖动挂件标题栏，防止误触移动"
                                         TextWrapping="WrapWholeWords" />
                                 </StackPanel>
 
                                 <ToggleSwitch
-                                    x:Name="LaunchAtStartupToggle"
+                                    x:Name="DesktopWidgetLockedToggle"
                                     Grid.Column="2"
                                     MinWidth="0"
                                     Padding="0"
                                     VerticalAlignment="Center"
                                     OffContent="关"
                                     OnContent="开"
-                                    Toggled="OnLaunchAtStartupToggled" />
+                                    Toggled="OnDesktopWidgetLockedToggled" />
+                            </Grid>
+                        </Border>
+
+                        <!-- 鼠标穿透 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE8B0;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="鼠标穿透" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="开启后鼠标点击将直接穿透到桌面，可在托盘右键菜单或此处关闭"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ToggleSwitch
+                                    x:Name="DesktopWidgetClickThroughToggle"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    OffContent="关"
+                                    OnContent="开"
+                                    Toggled="OnDesktopWidgetClickThroughToggled" />
+                            </Grid>
+                        </Border>
+
+                        <!-- 重置挂件位置 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE72C;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="重置挂件位置" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="将桌面挂件恢复到屏幕右上角默认位置"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <Button
+                                    x:Name="ResetDesktopWidgetPositionButton"
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Click="OnResetDesktopWidgetPositionClick"
+                                    Content="重置位置" />
                             </Grid>
                         </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- 标签页二：副标题 -->
+            <!-- 标签页三：副标题 -->
             <ScrollViewer
                 x:Name="SubtitleTabPanel"
                 HorizontalScrollBarVisibility="Disabled"

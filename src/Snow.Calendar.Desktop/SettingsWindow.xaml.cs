@@ -41,7 +41,7 @@ public sealed partial class SettingsWindow : Window
     private readonly IntPtr _hwnd;
     private readonly ObservableCollection<SubtitleSettingRow> _subtitleRows = [];
     private HashSet<SubtitleKind>? _preSearchExpandedKinds;
-    private bool _isSyncingUi;
+    private bool _isSyncingUi = true;
     private bool _isClosed;
 
     public SettingsWindow(SettingsService settingsService, StartupService startupService, Resource resource)
@@ -154,6 +154,17 @@ public sealed partial class SettingsWindow : Window
             ShowWeekNumbersToggle.IsOn = settings.ShowWeekNumbers;
             SyncWeekendRestModeButtons(settings.WeekendRestBadgeMode);
             AutoCloseOnFocusLostToggle.IsOn = settings.AutoCloseOnFocusLost;
+            DesktopWidgetEnabledToggle.IsOn = settings.DesktopWidgetEnabled;
+            DesktopWidgetLockedToggle.IsOn = settings.DesktopWidgetLocked;
+            DesktopWidgetLockedToggle.IsEnabled = settings.DesktopWidgetEnabled;
+            DesktopWidgetClickThroughToggle.IsOn = settings.DesktopWidgetClickThrough;
+            DesktopWidgetClickThroughToggle.IsEnabled = settings.DesktopWidgetEnabled;
+            int widgetOpacity = Math.Clamp(settings.DesktopWidgetOpacity, 30, 100);
+            DesktopWidgetOpacitySlider.Value = widgetOpacity;
+            DesktopWidgetOpacitySlider.IsEnabled = settings.DesktopWidgetEnabled;
+            DesktopWidgetOpacityText.Text = $"{widgetOpacity}%";
+            ResetDesktopWidgetPositionButton.IsEnabled = settings.DesktopWidgetEnabled
+                && (settings.DesktopWidgetX.HasValue || settings.DesktopWidgetY.HasValue);
             ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
             LaunchAtStartupToggle.IsOn = _startupService.IsEnabled();
 
@@ -350,14 +361,26 @@ public sealed partial class SettingsWindow : Window
         NavigationView sender,
         NavigationViewSelectionChangedEventArgs args)
     {
-        if (GeneralTabPanel is null || SubtitleTabPanel is null)
+        if (GeneralTabPanel is null
+            || CalendarTabPanel is null
+            || SubtitleTabPanel is null
+            || DesktopWidgetTabPanel is null)
         {
             return;
         }
 
-        bool showSubtitleTab = ReferenceEquals(args.SelectedItem, SubtitleNavItem);
-        GeneralTabPanel.Visibility = showSubtitleTab ? Visibility.Collapsed : Visibility.Visible;
-        SubtitleTabPanel.Visibility = showSubtitleTab ? Visibility.Visible : Visibility.Collapsed;
+        GeneralTabPanel.Visibility = ReferenceEquals(args.SelectedItem, GeneralNavItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        CalendarTabPanel.Visibility = ReferenceEquals(args.SelectedItem, CalendarNavItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SubtitleTabPanel.Visibility = ReferenceEquals(args.SelectedItem, SubtitleNavItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        DesktopWidgetTabPanel.Visibility = ReferenceEquals(args.SelectedItem, DesktopWidgetNavItem)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void OnGlobalHolidaySearchTextChanged(object sender, TextChangedEventArgs e)
@@ -611,6 +634,65 @@ public sealed partial class SettingsWindow : Window
 
         bool isOn = AutoCloseOnFocusLostToggle.IsOn;
         _settingsService.Update(s => s.AutoCloseOnFocusLost = isOn);
+    }
+
+    private void OnDesktopWidgetEnabledToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = DesktopWidgetEnabledToggle.IsOn;
+        _settingsService.Update(s => s.DesktopWidgetEnabled = isOn);
+    }
+
+    private void OnDesktopWidgetLockedToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = DesktopWidgetLockedToggle.IsOn;
+        _settingsService.Update(s => s.DesktopWidgetLocked = isOn);
+    }
+
+    private void OnDesktopWidgetClickThroughToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = DesktopWidgetClickThroughToggle.IsOn;
+        _settingsService.Update(s => s.DesktopWidgetClickThrough = isOn);
+    }
+
+    private void OnDesktopWidgetOpacityValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_isSyncingUi || DesktopWidgetOpacityText is null)
+        {
+            return;
+        }
+
+        int opacity = Math.Clamp((int)Math.Round(e.NewValue), 30, 100);
+        DesktopWidgetOpacityText.Text = $"{opacity}%";
+        _settingsService.Update(s => s.DesktopWidgetOpacity = opacity);
+    }
+
+    private void OnResetDesktopWidgetPositionClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        _settingsService.Update(s =>
+        {
+            s.DesktopWidgetX = null;
+            s.DesktopWidgetY = null;
+        });
     }
 
     private void OnShowWeekNumbersToggled(object sender, RoutedEventArgs e)

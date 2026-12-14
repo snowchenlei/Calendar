@@ -42,6 +42,7 @@ public sealed class SettingsService
 
     private void ApplyIfChanged(AppSettings next)
     {
+        next.DesktopWidgetOpacity = Math.Clamp(next.DesktopWidgetOpacity, 30, 100);
         next.SubtitleItems = AppSettings.NormalizeSubtitleItems(next.SubtitleItems);
         next.DisabledHolidays = AppSettings.NormalizeDisabledHolidays(next.DisabledHolidays);
 
@@ -121,6 +122,45 @@ public sealed class SettingsService
                 && TryParseEnum(themeElement, out AppThemeMode themeMode))
             {
                 settings.ThemeMode = themeMode;
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetEnabled), out JsonElement widgetEnabledElement)
+                && widgetEnabledElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.DesktopWidgetEnabled = widgetEnabledElement.GetBoolean();
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetLocked), out JsonElement widgetLockedElement)
+                && widgetLockedElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.DesktopWidgetLocked = widgetLockedElement.GetBoolean();
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetClickThrough), out JsonElement widgetClickThroughElement)
+                && widgetClickThroughElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.DesktopWidgetClickThrough = widgetClickThroughElement.GetBoolean();
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetOpacity), out JsonElement widgetOpacityElement)
+                && widgetOpacityElement.ValueKind == JsonValueKind.Number
+                && widgetOpacityElement.TryGetInt32(out int widgetOpacity))
+            {
+                settings.DesktopWidgetOpacity = Math.Clamp(widgetOpacity, 30, 100);
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetX), out JsonElement widgetXElement)
+                && widgetXElement.ValueKind == JsonValueKind.Number
+                && widgetXElement.TryGetInt32(out int widgetX))
+            {
+                settings.DesktopWidgetX = widgetX;
+            }
+
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetY), out JsonElement widgetYElement)
+                && widgetYElement.ValueKind == JsonValueKind.Number
+                && widgetYElement.TryGetInt32(out int widgetY))
+            {
+                settings.DesktopWidgetY = widgetY;
             }
 
             if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.SubtitleItems), out JsonElement subtitleItemsElement)
