@@ -87,7 +87,7 @@ jobs:
           $version = "${{ steps.meta.outputs.version }}"
           $runtime = "win-x64"
 
-          pwsh -File installer/build-installer.ps1 `
+          & ./installer/build-installer.ps1 `
             -Version $version `
             -Runtime $runtime `
             -Configuration Release `
