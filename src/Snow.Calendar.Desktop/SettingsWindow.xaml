@@ -540,6 +540,65 @@
                             </Grid>
                         </Border>
                     </StackPanel>
+
+                    <!-- 分组四：系统 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock
+                            Margin="2,0,0,2"
+                            FontSize="13"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="系统" />
+
+                        <!-- 开机自动启动 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE7E8;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="开机自动启动" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="登录 Windows 时自动在系统托盘静默运行"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ToggleSwitch
+                                    x:Name="LaunchAtStartupToggle"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    OffContent="关"
+                                    OnContent="开"
+                                    Toggled="OnLaunchAtStartupToggled" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 

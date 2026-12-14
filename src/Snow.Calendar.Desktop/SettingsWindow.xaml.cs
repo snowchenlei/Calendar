@@ -36,6 +36,7 @@ public sealed partial class SettingsWindow : Window
     ];
 
     private readonly SettingsService _settingsService;
+    private readonly StartupService _startupService;
     private readonly Resource _resource;
     private readonly IntPtr _hwnd;
     private readonly ObservableCollection<SubtitleSettingRow> _subtitleRows = [];
@@ -43,9 +44,10 @@ public sealed partial class SettingsWindow : Window
     private bool _isSyncingUi;
     private bool _isClosed;
 
-    public SettingsWindow(SettingsService settingsService, Resource resource)
+    public SettingsWindow(SettingsService settingsService, StartupService startupService, Resource resource)
     {
         _settingsService = settingsService;
+        _startupService = startupService;
         _resource = resource;
         InitializeComponent();
 
@@ -154,6 +156,7 @@ public sealed partial class SettingsWindow : Window
             AutoCloseOnFocusLostToggle.IsOn = settings.AutoCloseOnFocusLost;
             AutoShowBottomToolbarOnHoverToggle.IsOn = settings.AutoShowBottomToolbarOnHover;
             ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
+            LaunchAtStartupToggle.IsOn = _startupService.IsEnabled();
 
             SyncSubtitleRows(settings);
 
@@ -643,6 +646,28 @@ public sealed partial class SettingsWindow : Window
 
         AppThemeMode themeMode = ThemeModeOptions[index];
         _settingsService.Update(s => s.ThemeMode = themeMode);
+    }
+
+    private void OnLaunchAtStartupToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool desired = LaunchAtStartupToggle.IsOn;
+        if (!_startupService.TrySetEnabled(desired))
+        {
+            _isSyncingUi = true;
+            try
+            {
+                LaunchAtStartupToggle.IsOn = _startupService.IsEnabled();
+            }
+            finally
+            {
+                _isSyncingUi = false;
+            }
+        }
     }
 
     private void OnResetButtonClick(object sender, RoutedEventArgs e)

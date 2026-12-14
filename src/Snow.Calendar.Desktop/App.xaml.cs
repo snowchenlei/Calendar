@@ -8,6 +8,7 @@ namespace Snow.Calendar.Desktop;
 public partial class App : Application
 {
     private SettingsService? _settingsService;
+    private StartupService? _startupService;
     private Resource? _resource;
     private MainWindow? _mainWindow;
     private SettingsWindow? _settingsWindow;
@@ -21,6 +22,8 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _settingsService = new SettingsService();
+        _startupService = new StartupService();
+        _startupService.SyncExecutablePathIfEnabled();
 
         Resource resource = new OfflineResource();
         _resource = resource;
@@ -45,7 +48,7 @@ public partial class App : Application
 
     private void OpenSettingsWindow()
     {
-        if (_settingsService is null || _resource is null)
+        if (_settingsService is null || _startupService is null || _resource is null)
         {
             return;
         }
@@ -56,7 +59,7 @@ public partial class App : Application
             return;
         }
 
-        SettingsWindow window = new(_settingsService, _resource);
+        SettingsWindow window = new(_settingsService, _startupService, _resource);
         window.Closed += OnSettingsWindowClosed;
         _settingsWindow = window;
         window.BringToFront();
