@@ -1,0 +1,141 @@
+name: Release Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号（例如 1.0.0 或 1.0.0-beta.1）'
+        required: true
+        type: string
+      draft:
+        description: '创建为草稿 Release（建议手动触发时勾选以便核对）'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Release (win-x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push") {
+            $tag = "${{ github.ref_name }}".Trim()
+            $version = $tag -replace '^[vV]', ''
+            $draft = "true"
+          } else {
+            $raw = "${{ inputs.version }}".Trim()
+            $version = $raw -replace '^[vV]', ''
+            $tag = "v$version"
+            $draft = "${{ inputs.draft }}".ToLowerInvariant()
+          }
+
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw "无法解析有效版本号。"
+          }
+
+          $prerelease = if ($version -match '-') { "true" } else { "false" }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "draft=$draft" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$prerelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Write-Host "Tag: $tag | Version: $version | Draft: $draft | Prerelease: $prerelease"
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $isccCandidates = @(
+            (Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { $_ -and (Test-Path $_) }
+
+          if ($isccCandidates.Count -gt 0) {
+            Write-Host "检测到 Inno Setup: $($isccCandidates[0])"
+          } else {
+            Write-Host "未检测到 Inno Setup 6，正在通过 Chocolatey 安装..."
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) {
+              throw "安装 Inno Setup 失败，退出码：$LASTEXITCODE"
+            }
+          }
+
+      - name: Build installer and portable package (win-x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ steps.meta.outputs.version }}"
+          $runtime = "win-x64"
+
+          pwsh -File installer/build-installer.ps1 `
+            -Version $version `
+            -Runtime $runtime `
+            -Configuration Release `
+            -SelfContained $true
+
+          $publishDir = "artifacts/publish/$runtime"
+          $setupExe = "artifacts/installer/Snow.Calendar-Setup-$version-$runtime.exe"
+          if (-not (Test-Path $setupExe)) {
+            throw "未找到生成的安装包：$setupExe"
+          }
+
+          $releaseDir = "artifacts/release"
+          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+
+          $releaseSetupExe = Join-Path $releaseDir (Split-Path -Leaf $setupExe)
+          Copy-Item -Path $setupExe -Destination $releaseSetupExe -Force
+
+          $portableZip = Join-Path $releaseDir "Snow.Calendar-Portable-$version-$runtime.zip"
+          if (Test-Path $portableZip) {
+            Remove-Item -Path $portableZip -Force
+          }
+          Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath $portableZip -CompressionLevel Optimal -Force
+
+          $hashLines = Get-ChildItem -Path $releaseDir -File |
+            Where-Object { $_.Name -ne "SHA256SUMS.txt" } |
+            Sort-Object Name |
+            ForEach-Object {
+              $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              "$hash  $($_.Name)"
+            }
+
+          $checksumFile = Join-Path $releaseDir "SHA256SUMS.txt"
+          Set-Content -Path $checksumFile -Value $hashLines -Encoding ascii
+
+          Write-Host "==> 发布产物清单："
+          Get-ChildItem -Path $releaseDir | Format-Table Name, Length -AutoSize
+          Get-Content -Path $checksumFile
+
+      - name: Create GitHub Release and upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          draft: ${{ steps.meta.outputs.draft == 'true' }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/release/Snow.Calendar-Setup-${{ steps.meta.outputs.version }}-win-x64.exe
+            artifacts/release/Snow.Calendar-Portable-${{ steps.meta.outputs.version }}-win-x64.zip
+            artifacts/release/SHA256SUMS.txt

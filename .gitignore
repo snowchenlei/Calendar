@@ -10,3 +10,4 @@
 .vshistory/
 /src/Snow.Calendar.Common/bin/Debug
 /src/Snow.Calendar.Common/obj
+/artifacts/
