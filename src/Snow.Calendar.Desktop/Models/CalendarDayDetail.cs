@@ -11,17 +11,15 @@ public sealed class CalendarDayDetail
 
     public required string SolarDateTitle { get; init; }
 
-    public required string WeekdayText { get; init; }
-
     public required string RelativeDayText { get; init; }
 
     public required DayType EffectiveDayType { get; init; }
 
-    public required string DayTypeLabel { get; init; }
+    public required string LunarSummaryText { get; init; }
 
-    public required string LunarDateText { get; init; }
+    public required string RecommendsText { get; init; }
 
-    public required string SexagenaryText { get; init; }
+    public required string AvoidsText { get; init; }
 
     public required IReadOnlyList<string> Holidays { get; init; }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
@@ -24,12 +25,24 @@ public sealed partial class MainWindow : Window
     private const int MaxSupportedYear = 2100;
     private const int WheelDeltaThreshold = 120;
     private const int YearPageSize = 12;
+    private const double FadeInDurationMs = 120;
+    private const double FadeOutDurationMs = 110;
+    private const int FadeInWarmupFrames = 2;
 
     private enum CalendarViewMode
     {
         MonthGrid,
         MonthPicker,
         YearPicker
+    }
+
+    private enum FadeMode
+    {
+        None,
+        MainFadeIn,
+        DetailFadeIn,
+        DetailFadeOut,
+        FlyoutFadeOut
     }
 
     private readonly CalendarGridService _gridService;
@@ -48,6 +61,17 @@ public sealed partial class MainWindow : Window
     private RectInt32 _lastMainRectPx;
     private NativeMethods.RECT _lastWorkAreaPx;
     private double _lastScale = 1.0;
+    private FadeMode _fadeMode = FadeMode.None;
+    private long _fadeStartTimestamp;
+    private double _fadeDurationMs;
+    private byte _fadeFromAlpha;
+    private byte _fadeToAlpha;
+    private byte _mainAlpha = 255;
+    private byte _detailAlpha = 255;
+    private bool _fadeIncludesDetail;
+    private int _fadeWarmupFramesRemaining;
+    private bool _isMainCloaked;
+    private bool _isDetailCloaked;
 
     private CalendarViewMode _viewMode = CalendarViewMode.MonthGrid;
     private int _pickerYear;
@@ -101,6 +125,11 @@ public sealed partial class MainWindow : Window
 
     public void ToggleFlyout()
     {
+        if (_fadeMode == FadeMode.FlyoutFadeOut)
+        {
+            return;
+        }
+
         if (AppWindow.IsVisible)
         {
             HideFlyout();
@@ -119,8 +148,9 @@ public sealed partial class MainWindow : Window
 
     public void ShowFlyout()
     {
+        CancelFadeAnimation();
         CheckAndRefreshIfDateChanged();
-        CloseDayDetail(resize: false);
+        CloseDayDetailImmediate();
 
         if (_viewMode != CalendarViewMode.MonthGrid)
         {
@@ -128,18 +158,62 @@ public sealed partial class MainWindow : Window
         }
 
         PositionAtWorkAreaBottomRight(useCursorMonitor: true);
+        SetMainCloaked(true);
+        SetMainAlpha(0);
         AppWindow.Show(true);
+        RootGrid.UpdateLayout();
         NativeMethods.SetForegroundWindow(_hwnd);
         RootGrid.Focus(FocusState.Programmatic);
+
+        bool shouldExpandDetail = _settings.IsDayDetailExpanded;
+        if (shouldExpandDetail)
+        {
+            DateTime targetDate = (_selectedDate ?? _currentToday).Date;
+            _detailDate = targetDate;
+            _isDetailOpen = true;
+            RenderDayDetail(targetDate);
+            SetDetailCloaked(true);
+            SetDetailAlpha(0);
+
+            (int mainVisibleLeftPx, int frameInsetXPx) = GetMainVisibleHorizontalMetrics();
+            _detailWindow.ShowNextTo(_lastMainRectPx, mainVisibleLeftPx, frameInsetXPx, _lastWorkAreaPx.Left, _lastScale);
+        }
+
+        StartFadeAnimation(
+            FadeMode.MainFadeIn,
+            fromAlpha: 0,
+            toAlpha: 255,
+            FadeInDurationMs,
+            includesDetail: shouldExpandDetail,
+            warmupFrames: FadeInWarmupFrames);
     }
 
     public void HideFlyout()
     {
-        CloseDayDetail(resize: false);
-        if (AppWindow.IsVisible)
+        if (_fadeMode == FadeMode.FlyoutFadeOut)
         {
-            AppWindow.Hide();
+            return;
         }
+
+        bool mainVisible = AppWindow.IsVisible;
+        bool detailVisible = _detailWindow.IsVisible;
+        if (!mainVisible && !detailVisible)
+        {
+            CloseDayDetailImmediate();
+            return;
+        }
+
+        _isDetailOpen = false;
+        _detailDate = null;
+
+        byte startAlpha = mainVisible ? _mainAlpha : _detailAlpha;
+        if (startAlpha == 0)
+        {
+            CompleteFlyoutHideImmediate();
+            return;
+        }
+
+        StartFadeAnimation(FadeMode.FlyoutFadeOut, startAlpha, toAlpha: 0, FadeOutDurationMs, includesDetail: detailVisible);
     }
 
     public void NotifySystemTimeChanged()
@@ -151,6 +225,7 @@ public sealed partial class MainWindow : Window
     public void ForceClose()
     {
         _isExiting = true;
+        CancelFadeAnimation();
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _detailWindow.CloseRequested -= OnDetailWindowCloseRequested;
         _detailWindow.Deactivated -= OnDetailWindowDeactivated;
@@ -188,6 +263,17 @@ public sealed partial class MainWindow : Window
             NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE,
             ref cornerPreference,
             sizeof(int));
+
+        int disableTransitions = 1;
+        NativeMethods.DwmSetWindowAttribute(
+            _hwnd,
+            NativeMethods.DWMWA_TRANSITIONS_FORCEDISABLED,
+            ref disableTransitions,
+            sizeof(int));
+
+        nint exStyle = NativeMethods.GetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE);
+        NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE, exStyle | NativeMethods.WS_EX_LAYERED);
+        SetMainAlpha(255);
 
         AppWindow.Hide();
     }
@@ -299,6 +385,7 @@ public sealed partial class MainWindow : Window
         WeekNumbersRepeater.ItemsSource = result.WeekNumbers;
         UpdateCalendarRowHeights();
         UpdateHeaderTitle();
+        UpdateTodayButtonVisibility();
         ResizeIfVisible();
     }
 
@@ -309,7 +396,7 @@ public sealed partial class MainWindow : Window
 
         if (collapseDetail)
         {
-            CloseDayDetail(resize: false);
+            CloseDayDetail(persistState: false);
         }
 
         if (selectDate.HasValue)
@@ -362,7 +449,7 @@ public sealed partial class MainWindow : Window
     {
         if (mode != CalendarViewMode.MonthGrid)
         {
-            CloseDayDetail(resize: false);
+            CloseDayDetail(persistState: false);
         }
 
         if (mode == CalendarViewMode.MonthPicker && _viewMode == CalendarViewMode.MonthGrid)
@@ -393,7 +480,18 @@ public sealed partial class MainWindow : Window
         YearMonthPickerPanel.Visibility = isGrid ? Visibility.Collapsed : Visibility.Visible;
         HeaderChevronIcon.Glyph = isGrid ? "\uE70D" : "\uE70E";
         UpdateHeaderTitle();
+        UpdateTodayButtonVisibility();
         ResizeIfVisible();
+    }
+
+    private void UpdateTodayButtonVisibility()
+    {
+        bool isAtToday = _viewMode == CalendarViewMode.MonthGrid
+            && _displayYear == _currentToday.Year
+            && _displayMonth == _currentToday.Month
+            && (!_selectedDate.HasValue || _selectedDate.Value.Date == _currentToday.Date);
+
+        TodayButton.Visibility = isAtToday ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void UpdateHeaderTitle()
@@ -614,10 +712,10 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // 再次点击当前已展开详情的同一日期：收起详情栏
+        // 再次点击当前已展开详情的同一日期：收起详情栏并记住状态
         if (_isDetailOpen && _detailDate.HasValue && _detailDate.Value.Date == cell.Date.Date)
         {
-            CloseDayDetail(resize: true);
+            CloseDayDetail(persistState: true);
             return;
         }
 
@@ -628,12 +726,13 @@ public sealed partial class MainWindow : Window
             item.IsSelected = item.Date == cell.Date;
         }
 
+        UpdateTodayButtonVisibility();
         OpenOrUpdateDayDetail(cell.Date);
     }
 
     private void OnDetailWindowCloseRequested()
     {
-        CloseDayDetail(resize: false);
+        CloseDayDetail(persistState: true);
         if (AppWindow.IsVisible)
         {
             NativeMethods.SetForegroundWindow(_hwnd);
@@ -653,22 +752,285 @@ public sealed partial class MainWindow : Window
 
     private void OpenOrUpdateDayDetail(DateTime date)
     {
+        bool wasVisible = _detailWindow.IsVisible && _fadeMode != FadeMode.DetailFadeOut;
         _detailDate = date.Date;
         _isDetailOpen = true;
+        PersistDetailExpandedState(true);
         RenderDayDetail(_detailDate.Value);
 
         if (AppWindow.IsVisible)
         {
+            if (_fadeMode == FadeMode.MainFadeIn)
+            {
+                SetMainCloaked(false);
+                SetMainAlpha(255);
+                if (_fadeIncludesDetail)
+                {
+                    SetDetailCloaked(false);
+                    SetDetailAlpha(255);
+                }
+            }
+
             (int mainVisibleLeftPx, int frameInsetXPx) = GetMainVisibleHorizontalMetrics();
-            _detailWindow.ShowNextTo(_lastMainRectPx, mainVisibleLeftPx, frameInsetXPx, _lastWorkAreaPx.Left, _lastScale);
+            if (!wasVisible)
+            {
+                bool isNewlyShown = !_detailWindow.IsVisible;
+                byte startAlpha = isNewlyShown ? (byte)0 : _detailAlpha;
+                if (isNewlyShown)
+                {
+                    SetDetailCloaked(true);
+                }
+
+                SetDetailAlpha(startAlpha);
+                _detailWindow.ShowNextTo(_lastMainRectPx, mainVisibleLeftPx, frameInsetXPx, _lastWorkAreaPx.Left, _lastScale);
+                StartFadeAnimation(
+                    FadeMode.DetailFadeIn,
+                    startAlpha,
+                    toAlpha: 255,
+                    FadeInDurationMs,
+                    includesDetail: true,
+                    warmupFrames: isNewlyShown ? FadeInWarmupFrames : 0);
+            }
+            else
+            {
+                _detailWindow.PositionNextTo(_lastMainRectPx, mainVisibleLeftPx, frameInsetXPx, _lastWorkAreaPx.Left, _lastScale);
+            }
         }
     }
 
-    private void CloseDayDetail(bool resize)
+    private void CloseDayDetail(bool persistState = false)
+    {
+        _isDetailOpen = false;
+        _detailDate = null;
+
+        if (persistState)
+        {
+            PersistDetailExpandedState(false);
+        }
+
+        if (!_detailWindow.IsVisible)
+        {
+            return;
+        }
+
+        if (_fadeMode == FadeMode.FlyoutFadeOut)
+        {
+            return;
+        }
+
+        if (_fadeMode == FadeMode.MainFadeIn)
+        {
+            SetMainCloaked(false);
+            SetMainAlpha(255);
+        }
+
+        SetDetailCloaked(false);
+        StartFadeAnimation(FadeMode.DetailFadeOut, _detailAlpha, toAlpha: 0, FadeOutDurationMs, includesDetail: true);
+    }
+
+    private void PersistDetailExpandedState(bool expanded)
+    {
+        if (_settings.IsDayDetailExpanded == expanded)
+        {
+            return;
+        }
+
+        _settings.IsDayDetailExpanded = expanded;
+        _settingsService.Update(s => s.IsDayDetailExpanded = expanded);
+    }
+
+    private void CloseDayDetailImmediate()
     {
         _isDetailOpen = false;
         _detailDate = null;
         _detailWindow.HideDetail();
+        _isDetailCloaked = false;
+        SetDetailAlpha(255);
+    }
+
+    private void SetMainAlpha(byte alpha)
+    {
+        _mainAlpha = alpha;
+        NativeMethods.SetLayeredWindowAttributes(_hwnd, 0, alpha, NativeMethods.LWA_ALPHA);
+    }
+
+    private void SetDetailAlpha(byte alpha)
+    {
+        _detailAlpha = alpha;
+        _detailWindow.SetAlpha(alpha);
+    }
+
+    private void SetMainCloaked(bool cloaked)
+    {
+        if (_isMainCloaked == cloaked)
+        {
+            return;
+        }
+
+        _isMainCloaked = cloaked;
+        int value = cloaked ? 1 : 0;
+        NativeMethods.DwmSetWindowAttribute(_hwnd, NativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
+    }
+
+    private void SetDetailCloaked(bool cloaked)
+    {
+        if (_isDetailCloaked == cloaked)
+        {
+            return;
+        }
+
+        _isDetailCloaked = cloaked;
+        _detailWindow.SetCloaked(cloaked);
+    }
+
+    private void StartFadeAnimation(
+        FadeMode mode,
+        byte fromAlpha,
+        byte toAlpha,
+        double durationMs,
+        bool includesDetail,
+        int warmupFrames = 0)
+    {
+        CancelFadeAnimation();
+
+        _fadeMode = mode;
+        _fadeFromAlpha = fromAlpha;
+        _fadeToAlpha = toAlpha;
+        _fadeDurationMs = durationMs;
+        _fadeIncludesDetail = includesDetail;
+        _fadeWarmupFramesRemaining = warmupFrames;
+        _fadeStartTimestamp = Stopwatch.GetTimestamp();
+
+        CompositionTarget.Rendering += OnFadeAnimationFrame;
+    }
+
+    private void CancelFadeAnimation()
+    {
+        if (_fadeMode != FadeMode.None)
+        {
+            CompositionTarget.Rendering -= OnFadeAnimationFrame;
+            _fadeMode = FadeMode.None;
+            _fadeIncludesDetail = false;
+            _fadeWarmupFramesRemaining = 0;
+        }
+    }
+
+    private void OnFadeAnimationFrame(object? sender, object e)
+    {
+        if (_isExiting || _fadeMode == FadeMode.None)
+        {
+            CancelFadeAnimation();
+            return;
+        }
+
+        if (_fadeWarmupFramesRemaining > 0)
+        {
+            _fadeWarmupFramesRemaining--;
+            if (_fadeWarmupFramesRemaining == 0)
+            {
+                if (_fadeMode == FadeMode.MainFadeIn)
+                {
+                    SetMainCloaked(false);
+                }
+
+                if (_fadeIncludesDetail)
+                {
+                    SetDetailCloaked(false);
+                }
+
+                _fadeStartTimestamp = Stopwatch.GetTimestamp();
+            }
+
+            return;
+        }
+
+        double elapsedMs = Stopwatch.GetElapsedTime(_fadeStartTimestamp).TotalMilliseconds;
+        double t = Math.Clamp(elapsedMs / _fadeDurationMs, 0.0, 1.0);
+        // Cubic ease-out 曲线，淡入淡出更自然顺滑
+        double eased = 1.0 - Math.Pow(1.0 - t, 3);
+        byte alpha = (byte)Math.Round(_fadeFromAlpha + (_fadeToAlpha - _fadeFromAlpha) * eased);
+
+        switch (_fadeMode)
+        {
+            case FadeMode.MainFadeIn:
+                SetMainAlpha(alpha);
+                if (_fadeIncludesDetail)
+                {
+                    SetDetailAlpha(alpha);
+                }
+                break;
+
+            case FadeMode.DetailFadeIn:
+            case FadeMode.DetailFadeOut:
+                SetDetailAlpha(alpha);
+                break;
+
+            case FadeMode.FlyoutFadeOut:
+                SetMainAlpha(alpha);
+                if (_fadeIncludesDetail)
+                {
+                    SetDetailAlpha(alpha);
+                }
+                break;
+        }
+
+        if (t < 1.0)
+        {
+            return;
+        }
+
+        FadeMode finishedMode = _fadeMode;
+        CancelFadeAnimation();
+
+        if (finishedMode == FadeMode.DetailFadeOut)
+        {
+            _detailWindow.HideDetail();
+            SetDetailAlpha(255);
+        }
+        else if (finishedMode == FadeMode.FlyoutFadeOut)
+        {
+            CompleteFlyoutHideImmediate();
+        }
+    }
+
+    private void CompleteFlyoutHideImmediate()
+    {
+        bool mainVisible = AppWindow.IsVisible;
+        bool detailVisible = _detailWindow.IsVisible;
+
+        if (mainVisible && detailVisible)
+        {
+            const uint hideFlags =
+                NativeMethods.SWP_HIDEWINDOW
+                | NativeMethods.SWP_NOMOVE
+                | NativeMethods.SWP_NOSIZE
+                | NativeMethods.SWP_NOZORDER
+                | NativeMethods.SWP_NOACTIVATE;
+
+            IntPtr hdwp = NativeMethods.BeginDeferWindowPos(2);
+            if (hdwp != IntPtr.Zero)
+            {
+                hdwp = NativeMethods.DeferWindowPos(hdwp, _detailWindow.Hwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+                if (hdwp != IntPtr.Zero)
+                {
+                    hdwp = NativeMethods.DeferWindowPos(hdwp, _hwnd, IntPtr.Zero, 0, 0, 0, 0, hideFlags);
+                }
+
+                if (hdwp != IntPtr.Zero)
+                {
+                    NativeMethods.EndDeferWindowPos(hdwp);
+                }
+            }
+        }
+
+        CloseDayDetailImmediate();
+        if (AppWindow.IsVisible)
+        {
+            AppWindow.Hide();
+        }
+
+        SetMainCloaked(false);
+        SetMainAlpha(255);
     }
 
     private void RenderDayDetail(DateTime date)
@@ -823,7 +1185,7 @@ public sealed partial class MainWindow : Window
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (_isExiting || !AppWindow.IsVisible)
+            if (_isExiting || !AppWindow.IsVisible || _fadeMode == FadeMode.FlyoutFadeOut)
             {
                 return;
             }
@@ -855,7 +1217,7 @@ public sealed partial class MainWindow : Window
 
             if (_isDetailOpen)
             {
-                CloseDayDetail(resize: true);
+                CloseDayDetail(persistState: true);
                 return;
             }
 

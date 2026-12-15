@@ -43,7 +43,7 @@ public partial class App : Application
         _trayIconService.GetDesktopWidgetState = () =>
         {
             Models.AppSettings current = _settingsService.Current;
-            return (current.DesktopWidgetEnabled, current.DesktopWidgetLocked, current.DesktopWidgetClickThrough);
+            return (current.DesktopWidgetEnabled, current.DesktopWidgetLocked, current.DesktopWidgetAlwaysOnTop, current.DesktopWidgetClickThrough);
         };
         _trayIconService.LeftClicked += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ToggleRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
@@ -52,6 +52,8 @@ public partial class App : Application
             _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetEnabled = !s.DesktopWidgetEnabled));
         _trayIconService.ToggleDesktopWidgetLockRequested += () =>
             _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetLocked = !s.DesktopWidgetLocked));
+        _trayIconService.ToggleDesktopWidgetAlwaysOnTopRequested += () =>
+            _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetAlwaysOnTop = !s.DesktopWidgetAlwaysOnTop));
         _trayIconService.ToggleDesktopWidgetClickThroughRequested += () =>
             _mainWindow.DispatcherQueue.TryEnqueue(() => _settingsService.Update(s => s.DesktopWidgetClickThrough = !s.DesktopWidgetClickThrough));
         _trayIconService.SettingsRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(OpenSettingsWindow);

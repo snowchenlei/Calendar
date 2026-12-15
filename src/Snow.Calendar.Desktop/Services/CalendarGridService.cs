@@ -143,14 +143,6 @@ public sealed class CalendarGridService(ICalendarService calendarService)
             ? day.DayType
             : (isWeekend ? DayType.Weekend : DayType.Workday);
 
-        string dayTypeLabel = effectiveDayType switch
-        {
-            DayType.Holiday => "法定放假日",
-            DayType.CompensationWork => "调休补班日",
-            DayType.Weekend => "周末",
-            _ => "工作日"
-        };
-
         int dayDiff = (targetDate - todayDate).Days;
         string relativeDayText = dayDiff switch
         {
@@ -161,10 +153,17 @@ public sealed class CalendarGridService(ICalendarService calendarService)
             _ => $"{-dayDiff}天前"
         };
 
-        string monthName = lunarMonth.LunarMonthText.TrimStart('闰');
+        string monthName = lunarMonth.LunarMonthText.TrimStart('闰') switch
+        {
+            "十一" => "冬",
+            "十二" => "腊",
+            var m => m
+        };
         string lunarMonthLabel = $"{(lunarMonth.IsLeapLunarMonth ? "闰" : string.Empty)}{monthName}月";
-        string lunarDateText = $"农历{lunarMonthLabel}{day.LunarDayText}";
-        string sexagenaryText = $"{lunarYear.LunarYearSexagenary}({lunarYear.LunarYearAnimal})年 {lunarMonth.LunarMonthSexagenary}月 {day.LunarDaySexagenary}日";
+        string lunarSummaryText = $"{lunarMonthLabel}{day.LunarDayText} {lunarYear.LunarYearSexagenary}{lunarYear.LunarYearAnimal}年 {lunarMonth.LunarMonthSexagenary}月 {day.LunarDaySexagenary}日";
+
+        string recommendsText = day.Recommends.Count > 0 ? string.Join(' ', day.Recommends) : "无";
+        string avoidsText = day.Avoids.Count > 0 ? string.Join(' ', day.Avoids) : "无";
 
         List<string> holidays = ResolveDetailHolidays(day, settings);
 
@@ -174,20 +173,22 @@ public sealed class CalendarGridService(ICalendarService calendarService)
         int weekOfYear = Gregorian.GetWeekOfYear(weekEndDate, CalendarWeekRule.FirstDay, firstDayOfWeek);
 
         string solarTermSummary = FormatSolarTermSummary(day.SolarTerm, day.SolarTermDays);
+        string yearProgressText = string.IsNullOrWhiteSpace(day.SolarConstellation)
+            ? $"第{day.DayOfYear}天 第{weekOfYear}周"
+            : $"第{day.DayOfYear}天 第{weekOfYear}周 {day.SolarConstellation}";
 
         return new CalendarDayDetail
         {
             Date = targetDate,
-            SolarDateTitle = $"{targetDate.Year}年{targetDate.Month}月{targetDate.Day}日",
-            WeekdayText = FormatChineseWeekday(targetDate.DayOfWeek),
+            SolarDateTitle = $"{targetDate.Year}年{targetDate.Month}月{targetDate.Day}日 {FormatChineseWeekday(targetDate.DayOfWeek)}",
             RelativeDayText = relativeDayText,
             EffectiveDayType = effectiveDayType,
-            DayTypeLabel = dayTypeLabel,
-            LunarDateText = lunarDateText,
-            SexagenaryText = sexagenaryText,
+            LunarSummaryText = lunarSummaryText,
+            RecommendsText = recommendsText,
+            AvoidsText = avoidsText,
             Holidays = holidays,
             SolarTermSummary = solarTermSummary,
-            YearProgressText = $"第 {day.DayOfYear} 天 · 第 {weekOfYear} 周"
+            YearProgressText = yearProgressText
         };
     }
 

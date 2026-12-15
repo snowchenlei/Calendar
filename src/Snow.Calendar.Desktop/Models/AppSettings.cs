@@ -85,11 +85,15 @@ public sealed class AppSettings
 
     public bool AutoCloseOnFocusLost { get; set; } = true;
 
+    public bool IsDayDetailExpanded { get; set; } = true;
+
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
     public bool DesktopWidgetEnabled { get; set; } = true;
 
     public bool DesktopWidgetLocked { get; set; }
+
+    public bool DesktopWidgetAlwaysOnTop { get; set; }
 
     public bool DesktopWidgetClickThrough { get; set; }
 
@@ -206,9 +210,11 @@ public sealed class AppSettings
         ShowWeekNumbers = ShowWeekNumbers,
         WeekendRestBadgeMode = WeekendRestBadgeMode,
         AutoCloseOnFocusLost = AutoCloseOnFocusLost,
+        IsDayDetailExpanded = IsDayDetailExpanded,
         ThemeMode = ThemeMode,
         DesktopWidgetEnabled = DesktopWidgetEnabled,
         DesktopWidgetLocked = DesktopWidgetLocked,
+        DesktopWidgetAlwaysOnTop = DesktopWidgetAlwaysOnTop,
         DesktopWidgetClickThrough = DesktopWidgetClickThrough,
         DesktopWidgetOpacity = Math.Clamp(DesktopWidgetOpacity, 30, 100),
         DesktopWidgetX = DesktopWidgetX,
@@ -226,9 +232,11 @@ public sealed class AppSettings
             || ShowWeekNumbers != other.ShowWeekNumbers
             || WeekendRestBadgeMode != other.WeekendRestBadgeMode
             || AutoCloseOnFocusLost != other.AutoCloseOnFocusLost
+            || IsDayDetailExpanded != other.IsDayDetailExpanded
             || ThemeMode != other.ThemeMode
             || DesktopWidgetEnabled != other.DesktopWidgetEnabled
             || DesktopWidgetLocked != other.DesktopWidgetLocked
+            || DesktopWidgetAlwaysOnTop != other.DesktopWidgetAlwaysOnTop
             || DesktopWidgetClickThrough != other.DesktopWidgetClickThrough
             || Math.Clamp(DesktopWidgetOpacity, 30, 100) != Math.Clamp(other.DesktopWidgetOpacity, 30, 100)
             || DesktopWidgetX != other.DesktopWidgetX

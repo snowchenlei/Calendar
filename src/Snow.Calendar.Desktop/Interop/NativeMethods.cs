@@ -26,6 +26,7 @@ internal static class NativeMethods
 
     public const int GWL_EXSTYLE = -20;
     public const int GWLP_HWNDPARENT = -8;
+    public const nint WS_EX_TOPMOST = 0x00000008;
     public const nint WS_EX_TRANSPARENT = 0x00000020;
     public const nint WS_EX_TOOLWINDOW = 0x00000080;
     public const nint WS_EX_LAYERED = 0x00080000;
@@ -33,6 +34,8 @@ internal static class NativeMethods
 
     public const uint LWA_ALPHA = 0x00000002;
 
+    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public static readonly IntPtr HWND_NOTOPMOST = new(-2);
     public static readonly IntPtr HWND_BOTTOM = new(1);
     public const uint GW_HWNDPREV = 3;
     public const uint SWP_NOSIZE = 0x0001;
@@ -40,6 +43,7 @@ internal static class NativeMethods
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_FRAMECHANGED = 0x0020;
+    public const uint SWP_HIDEWINDOW = 0x0080;
 
     public const uint MF_CHECKED = 0x00000008;
     public const uint MF_UNCHECKED = 0x00000000;
@@ -71,7 +75,9 @@ internal static class NativeMethods
     public const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
     public const int MDT_EFFECTIVE_DPI = 0;
 
+    public const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    public const int DWMWA_CLOAK = 13;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWCP_ROUND = 2;
 
@@ -273,6 +279,23 @@ internal static class NativeMethods
         int cx,
         int cy,
         uint uFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr BeginDeferWindowPos(int nNumWindows);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr DeferWindowPos(
+        IntPtr hWinPosInfo,
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int x,
+        int y,
+        int cx,
+        int cy,
+        uint uFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool EndDeferWindowPos(IntPtr hWinPosInfo);
 
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);

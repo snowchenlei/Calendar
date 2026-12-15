@@ -745,7 +745,7 @@
                                     FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                     FontSize="18"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE718;" />
+                                    Glyph="&#xE72E;" />
 
                                 <StackPanel
                                     Grid.Column="1"
@@ -771,6 +771,55 @@
                                     OffContent="关"
                                     OnContent="开"
                                     Toggled="OnDesktopWidgetLockedToggled" />
+                            </Grid>
+                        </Border>
+
+                        <!-- 始终在最前 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE718;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="始终在最前" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="开启后挂件将置顶显示在其他窗口上方"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ToggleSwitch
+                                    x:Name="DesktopWidgetAlwaysOnTopToggle"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    OffContent="关"
+                                    OnContent="开"
+                                    Toggled="OnDesktopWidgetAlwaysOnTopToggled" />
                             </Grid>
                         </Border>
 

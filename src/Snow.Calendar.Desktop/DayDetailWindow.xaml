@@ -14,61 +14,14 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 详情顶部：公历日期、关闭按钮、星期与距今、日期类型标签 -->
-        <StackPanel Grid.Row="0" Margin="0,2,0,10" Spacing="6">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <!-- 详情顶部：日期类型标签与收起按钮 -->
+        <Grid Grid.Row="0" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-                <TextBlock
-                    x:Name="DetailSolarDateText"
-                    Grid.Column="0"
-                    VerticalAlignment="Center"
-                    FontSize="16"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-
-                <Button
-                    x:Name="DetailCloseButton"
-                    Grid.Column="1"
-                    Width="26"
-                    Height="26"
-                    Padding="0"
-                    AutomationProperties.Name="收起详情"
-                    Click="OnDetailCloseButtonClick"
-                    CornerRadius="6"
-                    Style="{StaticResource SubtleButtonStyle}"
-                    ToolTipService.ToolTip="收起详情">
-                    <FontIcon
-                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                        FontSize="10"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Glyph="&#xE711;" />
-                </Button>
-            </Grid>
-
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <TextBlock
-                    x:Name="DetailWeekdayText"
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBlock
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                    Text="·" />
-                <TextBlock
-                    x:Name="DetailRelativeDayText"
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    FontWeight="Medium"
-                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-            </StackPanel>
-
-            <Grid HorizontalAlignment="Left">
+            <Grid Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
                 <Border
                     x:Name="DetailHolidayBadge"
                     Padding="8,2"
@@ -105,20 +58,26 @@
                         Foreground="{ThemeResource CalendarWeekendTextBrush}"
                         Text="周末" />
                 </Border>
-                <Border
-                    x:Name="DetailWorkdayBadge"
-                    Padding="8,2"
-                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                    CornerRadius="4"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        FontSize="11"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="工作日" />
-                </Border>
             </Grid>
-        </StackPanel>
+
+            <Button
+                x:Name="DetailCloseButton"
+                Grid.Column="1"
+                Width="26"
+                Height="26"
+                Padding="0"
+                AutomationProperties.Name="收起详情"
+                Click="OnDetailCloseButtonClick"
+                CornerRadius="6"
+                Style="{StaticResource SubtleButtonStyle}"
+                ToolTipService.ToolTip="收起详情">
+                <FontIcon
+                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                    FontSize="10"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="&#xE711;" />
+            </Button>
+        </Grid>
 
         <!-- 详情内容卡片区 -->
         <ScrollViewer
@@ -126,24 +85,125 @@
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="8">
-                <!-- 农历与干支生肖 -->
+                <!-- 第一段：公历日期星期、距今标签、年内进度与星座、农历与干支 -->
                 <Border
-                    Padding="10,8"
+                    Padding="12,10"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="8">
-                    <StackPanel Spacing="3">
+                    <StackPanel Spacing="4">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                x:Name="DetailSolarDateText"
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontSize="15"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                TextTrimming="CharacterEllipsis" />
+
+                            <Border
+                                Grid.Column="1"
+                                Padding="8,2"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource CalendarRelativeDayBadgeBgBrush}"
+                                CornerRadius="4">
+                                <TextBlock
+                                    x:Name="DetailRelativeDayText"
+                                    FontSize="11"
+                                    FontWeight="Medium"
+                                    Foreground="{ThemeResource CalendarRelativeDayBadgeFgBrush}" />
+                            </Border>
+                        </Grid>
+
                         <TextBlock
-                            x:Name="DetailLunarDateText"
-                            FontSize="14"
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                            x:Name="DetailYearProgressText"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
                         <TextBlock
-                            x:Name="DetailSexagenaryText"
+                            x:Name="DetailLunarSummaryText"
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 第二段：每日宜忌 -->
+                <Border
+                    Padding="12,10"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border
+                                Grid.Column="0"
+                                Width="20"
+                                Height="20"
+                                VerticalAlignment="Top"
+                                Background="{ThemeResource CalendarRecommendBadgeBgBrush}"
+                                CornerRadius="4">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource CalendarRecommendBadgeFgBrush}"
+                                    Text="宜" />
+                            </Border>
+
+                            <TextBlock
+                                x:Name="DetailRecommendsText"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                TextWrapping="Wrap" />
+                        </Grid>
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border
+                                Grid.Column="0"
+                                Width="20"
+                                Height="20"
+                                VerticalAlignment="Top"
+                                Background="{ThemeResource CalendarHolidayBadgeBgBrush}"
+                                CornerRadius="4">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource CalendarHolidayBadgeFgBrush}"
+                                    Text="忌" />
+                            </Border>
+
+                            <TextBlock
+                                x:Name="DetailAvoidsText"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                TextWrapping="Wrap" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
@@ -187,25 +247,6 @@
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-
-                <!-- 年内第几天 / 第几周 -->
-                <Border
-                    Padding="10,8"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                    <StackPanel Spacing="3">
-                        <TextBlock
-                            FontSize="11"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Text="年内进度" />
-                        <TextBlock
-                            x:Name="DetailYearProgressText"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                     </StackPanel>
                 </Border>
             </StackPanel>

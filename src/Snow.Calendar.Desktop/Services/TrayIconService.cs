@@ -21,6 +21,7 @@ public sealed class TrayIconService : IDisposable
     private const uint MenuIdToggleWidget = 1004;
     private const uint MenuIdToggleWidgetLock = 1005;
     private const uint MenuIdToggleWidgetClickThrough = 1006;
+    private const uint MenuIdToggleWidgetAlwaysOnTop = 1007;
 
     private readonly NativeMethods.WndProcDelegate _wndProcDelegate;
     private readonly uint _taskbarCreatedMessage;
@@ -40,11 +41,12 @@ public sealed class TrayIconService : IDisposable
     public event Action? SettingsRequested;
     public event Action? ToggleDesktopWidgetRequested;
     public event Action? ToggleDesktopWidgetLockRequested;
+    public event Action? ToggleDesktopWidgetAlwaysOnTopRequested;
     public event Action? ToggleDesktopWidgetClickThroughRequested;
     public event Action? SystemTimeChanged;
     public event Action? ExitRequested;
 
-    public Func<(bool Enabled, bool Locked, bool ClickThrough)>? GetDesktopWidgetState { get; set; }
+    public Func<(bool Enabled, bool Locked, bool AlwaysOnTop, bool ClickThrough)>? GetDesktopWidgetState { get; set; }
 
     public TrayIconService()
     {
@@ -321,12 +323,15 @@ public sealed class TrayIconService : IDisposable
 
         try
         {
-            (bool widgetEnabled, bool widgetLocked, bool widgetClickThrough) =
-                GetDesktopWidgetState?.Invoke() ?? (false, false, false);
+            (bool widgetEnabled, bool widgetLocked, bool widgetAlwaysOnTop, bool widgetClickThrough) =
+                GetDesktopWidgetState?.Invoke() ?? (false, false, false, false);
 
             uint widgetFlag = NativeMethods.MF_STRING | (widgetEnabled ? NativeMethods.MF_CHECKED : NativeMethods.MF_UNCHECKED);
             uint lockFlag = NativeMethods.MF_STRING
                 | (widgetLocked ? NativeMethods.MF_CHECKED : NativeMethods.MF_UNCHECKED)
+                | (widgetEnabled ? 0u : NativeMethods.MF_GRAYED);
+            uint alwaysOnTopFlag = NativeMethods.MF_STRING
+                | (widgetAlwaysOnTop ? NativeMethods.MF_CHECKED : NativeMethods.MF_UNCHECKED)
                 | (widgetEnabled ? 0u : NativeMethods.MF_GRAYED);
             uint clickThroughFlag = NativeMethods.MF_STRING
                 | (widgetClickThrough ? NativeMethods.MF_CHECKED : NativeMethods.MF_UNCHECKED)
@@ -336,6 +341,7 @@ public sealed class TrayIconService : IDisposable
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, string.Empty);
             NativeMethods.AppendMenuW(hMenu, widgetFlag, (UIntPtr)MenuIdToggleWidget, "桌面挂件");
             NativeMethods.AppendMenuW(hMenu, lockFlag, (UIntPtr)MenuIdToggleWidgetLock, "固定挂件位置");
+            NativeMethods.AppendMenuW(hMenu, alwaysOnTopFlag, (UIntPtr)MenuIdToggleWidgetAlwaysOnTop, "挂件始终在最前");
             NativeMethods.AppendMenuW(hMenu, clickThroughFlag, (UIntPtr)MenuIdToggleWidgetClickThrough, "挂件鼠标穿透");
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, string.Empty);
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdSettings, "设置");
@@ -366,6 +372,10 @@ public sealed class TrayIconService : IDisposable
             else if (cmd == MenuIdToggleWidgetLock)
             {
                 ToggleDesktopWidgetLockRequested?.Invoke();
+            }
+            else if (cmd == MenuIdToggleWidgetAlwaysOnTop)
+            {
+                ToggleDesktopWidgetAlwaysOnTopRequested?.Invoke();
             }
             else if (cmd == MenuIdToggleWidgetClickThrough)
             {

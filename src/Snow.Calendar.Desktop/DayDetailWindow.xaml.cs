@@ -15,13 +15,15 @@ namespace Snow.Calendar.Desktop;
 /// </summary>
 public sealed partial class DayDetailWindow : Window
 {
-    public const double DetailWindowWidthDip = 256;
+    public const double DetailWindowWidthDip = 300;
     public const double VisualGapDip = 2;
 
     private readonly IntPtr _hwnd;
     private bool _isExiting;
 
     public IntPtr Hwnd => _hwnd;
+
+    public bool IsVisible => AppWindow.IsVisible;
 
     public event Action? CloseRequested;
 
@@ -40,10 +42,20 @@ public sealed partial class DayDetailWindow : Window
         RootGrid.RequestedTheme = theme;
     }
 
+    public void SetAlpha(byte alpha)
+    {
+        NativeMethods.SetLayeredWindowAttributes(_hwnd, 0, alpha, NativeMethods.LWA_ALPHA);
+    }
+
+    public void SetCloaked(bool cloaked)
+    {
+        int value = cloaked ? 1 : 0;
+        NativeMethods.DwmSetWindowAttribute(_hwnd, NativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
+    }
+
     public void UpdateDetail(CalendarDayDetail detail)
     {
         DetailSolarDateText.Text = detail.SolarDateTitle;
-        DetailWeekdayText.Text = detail.WeekdayText;
         DetailRelativeDayText.Text = detail.RelativeDayText;
 
         DetailHolidayBadge.Visibility = detail.EffectiveDayType == DayType.Holiday
@@ -55,12 +67,11 @@ public sealed partial class DayDetailWindow : Window
         DetailWeekendBadge.Visibility = detail.EffectiveDayType == DayType.Weekend
             ? Visibility.Visible
             : Visibility.Collapsed;
-        DetailWorkdayBadge.Visibility = detail.EffectiveDayType == DayType.Workday
-            ? Visibility.Visible
-            : Visibility.Collapsed;
 
-        DetailLunarDateText.Text = detail.LunarDateText;
-        DetailSexagenaryText.Text = detail.SexagenaryText;
+        DetailYearProgressText.Text = detail.YearProgressText;
+        DetailLunarSummaryText.Text = detail.LunarSummaryText;
+        DetailRecommendsText.Text = detail.RecommendsText;
+        DetailAvoidsText.Text = detail.AvoidsText;
 
         if (detail.HasHolidays)
         {
@@ -74,7 +85,6 @@ public sealed partial class DayDetailWindow : Window
         }
 
         DetailSolarTermText.Text = detail.SolarTermSummary;
-        DetailYearProgressText.Text = detail.YearProgressText;
     }
 
     public void ShowNextTo(RectInt32 mainRectPx, int mainVisibleLeftPx, int frameInsetXPx, int workAreaLeftPx, double scale)
@@ -106,6 +116,8 @@ public sealed partial class DayDetailWindow : Window
         {
             AppWindow.Hide();
         }
+
+        SetCloaked(false);
     }
 
     public void ForceClose()
@@ -144,6 +156,17 @@ public sealed partial class DayDetailWindow : Window
             NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE,
             ref cornerPreference,
             sizeof(int));
+
+        int disableTransitions = 1;
+        NativeMethods.DwmSetWindowAttribute(
+            _hwnd,
+            NativeMethods.DWMWA_TRANSITIONS_FORCEDISABLED,
+            ref disableTransitions,
+            sizeof(int));
+
+        nint exStyle = NativeMethods.GetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE);
+        NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE, exStyle | NativeMethods.WS_EX_LAYERED);
+        SetAlpha(255);
 
         if (ownerHwnd != IntPtr.Zero)
         {

@@ -157,6 +157,8 @@ public sealed partial class SettingsWindow : Window
             DesktopWidgetEnabledToggle.IsOn = settings.DesktopWidgetEnabled;
             DesktopWidgetLockedToggle.IsOn = settings.DesktopWidgetLocked;
             DesktopWidgetLockedToggle.IsEnabled = settings.DesktopWidgetEnabled;
+            DesktopWidgetAlwaysOnTopToggle.IsOn = settings.DesktopWidgetAlwaysOnTop;
+            DesktopWidgetAlwaysOnTopToggle.IsEnabled = settings.DesktopWidgetEnabled;
             DesktopWidgetClickThroughToggle.IsOn = settings.DesktopWidgetClickThrough;
             DesktopWidgetClickThroughToggle.IsEnabled = settings.DesktopWidgetEnabled;
             int widgetOpacity = Math.Clamp(settings.DesktopWidgetOpacity, 30, 100);
@@ -656,6 +658,17 @@ public sealed partial class SettingsWindow : Window
 
         bool isOn = DesktopWidgetLockedToggle.IsOn;
         _settingsService.Update(s => s.DesktopWidgetLocked = isOn);
+    }
+
+    private void OnDesktopWidgetAlwaysOnTopToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = DesktopWidgetAlwaysOnTopToggle.IsOn;
+        _settingsService.Update(s => s.DesktopWidgetAlwaysOnTop = isOn);
     }
 
     private void OnDesktopWidgetClickThroughToggled(object sender, RoutedEventArgs e)

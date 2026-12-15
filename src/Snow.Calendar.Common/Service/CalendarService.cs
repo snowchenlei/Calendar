@@ -122,6 +122,8 @@ namespace Snow.Calendar.Common.Service
                     LunarWeekOfYear = GetLunarWeekOfYear(solarDay, lunarYear),
                     LunarDaySexagenary = daySexagenary,
                     LunarDayNaYinFiveElements = dayCycle.Sound.GetName(),
+                    Recommends = lunarDay.Recommends.Select(t => t.GetName()).ToList(),
+                    Avoids = lunarDay.Avoids.Select(t => t.GetName()).ToList(),
                 }
             };
         }

@@ -50,7 +50,6 @@ public sealed partial class DesktopWidgetWindow : Window
     private bool _isDragging;
     private NativeMethods.POINT _dragStartCursor;
     private PointInt32 _dragStartWindowPos;
-    private bool _isSavingPosition;
     private bool _isExiting;
 
     public DesktopWidgetWindow(CalendarGridService gridService, SettingsService settingsService)
@@ -135,7 +134,11 @@ public sealed partial class DesktopWidgetWindow : Window
             ref cornerPreference,
             sizeof(int));
 
-        AttachOwnerToDesktopHost();
+        if (!_settings.DesktopWidgetAlwaysOnTop)
+        {
+            AttachOwnerToDesktopHost();
+        }
+
         _isSubclassInstalled = NativeMethods.SetWindowSubclass(_hwnd, _subclassProc, SubclassId, 0);
 
         AppWindow.Hide();
@@ -200,7 +203,7 @@ public sealed partial class DesktopWidgetWindow : Window
 
             case NativeMethods.WM_EXITSIZEMOVE:
                 SaveCurrentWindowPosition();
-                PlaceJustAboveDesktop();
+                ApplyZOrder();
                 break;
         }
 
@@ -227,19 +230,13 @@ public sealed partial class DesktopWidgetWindow : Window
             return;
         }
 
-        _isSavingPosition = true;
-        try
+        _settings.DesktopWidgetX = left;
+        _settings.DesktopWidgetY = top;
+        _settingsService.Update(s =>
         {
-            _settingsService.Update(s =>
-            {
-                s.DesktopWidgetX = left;
-                s.DesktopWidgetY = top;
-            });
-        }
-        finally
-        {
-            _isSavingPosition = false;
-        }
+            s.DesktopWidgetX = left;
+            s.DesktopWidgetY = top;
+        });
     }
 
     private void ApplyWindowStylesAndOpacity()
@@ -270,6 +267,60 @@ public sealed partial class DesktopWidgetWindow : Window
             0,
             0,
             NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED);
+
+        ApplyZOrder();
+    }
+
+    private void ApplyZOrder()
+    {
+        if (_settings.DesktopWidgetAlwaysOnTop)
+        {
+            if (_desktopHostHwnd != IntPtr.Zero)
+            {
+                _desktopHostHwnd = IntPtr.Zero;
+                NativeMethods.SetWindowLongPtr(_hwnd, NativeMethods.GWLP_HWNDPARENT, IntPtr.Zero);
+            }
+
+            _allowZOrderChange = true;
+            try
+            {
+                NativeMethods.SetWindowPos(
+                    _hwnd,
+                    NativeMethods.HWND_TOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+            }
+            finally
+            {
+                _allowZOrderChange = false;
+            }
+
+            return;
+        }
+
+        nint exStyle = NativeMethods.GetWindowLongPtr(_hwnd, NativeMethods.GWL_EXSTYLE);
+        if ((exStyle & NativeMethods.WS_EX_TOPMOST) != 0)
+        {
+            _allowZOrderChange = true;
+            try
+            {
+                NativeMethods.SetWindowPos(
+                    _hwnd,
+                    NativeMethods.HWND_NOTOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
+            }
+            finally
+            {
+                _allowZOrderChange = false;
+            }
+        }
 
         PlaceJustAboveDesktop();
     }
@@ -323,7 +374,7 @@ public sealed partial class DesktopWidgetWindow : Window
         }
     }
 
-    private void OnSettingsChanged(AppSettings updatedSettings)
+    private void OnSettingsChanged(AppSettings _)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -332,17 +383,77 @@ public sealed partial class DesktopWidgetWindow : Window
                 return;
             }
 
-            bool positionResetOrChangedExternally = !_isSavingPosition
-                && (updatedSettings.DesktopWidgetX != _settings.DesktopWidgetX
-                    || updatedSettings.DesktopWidgetY != _settings.DesktopWidgetY);
+            AppSettings previous = _settings;
+            AppSettings updated = _settingsService.Current;
+            _settings = updated;
 
-            bool enabledChanged = updatedSettings.DesktopWidgetEnabled != _settings.DesktopWidgetEnabled;
+            bool themeChanged = updated.ThemeMode != previous.ThemeMode;
+            bool firstDayChanged = updated.FirstDayOfWeek != previous.FirstDayOfWeek;
+            bool weekNumbersChanged = updated.ShowWeekNumbers != previous.ShowWeekNumbers;
+            bool lockChanged = updated.DesktopWidgetLocked != previous.DesktopWidgetLocked;
+            bool alwaysOnTopChanged = updated.DesktopWidgetAlwaysOnTop != previous.DesktopWidgetAlwaysOnTop;
+            bool calendarContentChanged = firstDayChanged
+                || updated.ShowAdjacentMonthDays != previous.ShowAdjacentMonthDays
+                || updated.ShowHolidayAdjustments != previous.ShowHolidayAdjustments
+                || updated.WeekendRestBadgeMode != previous.WeekendRestBadgeMode
+                || !AreSubtitleItemsEqual(previous.SubtitleItems, updated.SubtitleItems)
+                || !AreDisabledHolidaysEqual(previous.DisabledHolidays, updated.DisabledHolidays);
+            bool windowStyleOrOpacityChanged = updated.DesktopWidgetClickThrough != previous.DesktopWidgetClickThrough
+                || Math.Clamp(updated.DesktopWidgetOpacity, 30, 100) != Math.Clamp(previous.DesktopWidgetOpacity, 30, 100);
+            bool enabledChanged = updated.DesktopWidgetEnabled != previous.DesktopWidgetEnabled;
+            bool positionChanged = updated.DesktopWidgetX != previous.DesktopWidgetX
+                || updated.DesktopWidgetY != previous.DesktopWidgetY;
 
-            _settings = updatedSettings;
-            ApplySettingsVisuals();
-            RefreshCalendarGrid();
-            ApplyWindowStylesAndOpacity();
-            SyncVisibilityAndPlacement(repositionFromSettings: enabledChanged || positionResetOrChangedExternally);
+            if (themeChanged)
+            {
+                RootGrid.RequestedTheme = _settings.ToElementTheme();
+            }
+
+            if (firstDayChanged)
+            {
+                WeekdayHeaderRepeater.ItemsSource = CalendarGridService.BuildWeekdayHeaders(_settings.FirstDayOfWeek);
+            }
+
+            if (weekNumbersChanged)
+            {
+                Visibility weekVisibility = _settings.ShowWeekNumbers ? Visibility.Visible : Visibility.Collapsed;
+                WeekNumberHeaderPanel.Visibility = weekVisibility;
+                WeekNumberColumnPanel.Visibility = weekVisibility;
+            }
+
+            if (lockChanged)
+            {
+                ApplyLockVisuals();
+            }
+
+            if (alwaysOnTopChanged)
+            {
+                ApplyPinVisuals();
+            }
+
+            if (calendarContentChanged)
+            {
+                RefreshCalendarGrid();
+            }
+            else if (weekNumbersChanged && AppWindow.IsVisible)
+            {
+                UpdateWindowBounds(useSettingsOrDefaultPosition: false);
+                ApplyZOrder();
+            }
+
+            if (windowStyleOrOpacityChanged)
+            {
+                ApplyWindowStylesAndOpacity();
+            }
+            else if (alwaysOnTopChanged)
+            {
+                ApplyZOrder();
+            }
+
+            if (enabledChanged || positionChanged)
+            {
+                SyncVisibilityAndPlacement(repositionFromSettings: true);
+            }
         });
     }
 
@@ -355,10 +466,69 @@ public sealed partial class DesktopWidgetWindow : Window
         WeekNumberHeaderPanel.Visibility = weekVisibility;
         WeekNumberColumnPanel.Visibility = weekVisibility;
 
+        ApplyLockVisuals();
+        ApplyPinVisuals();
+    }
+
+    private void ApplyLockVisuals()
+    {
         bool isLocked = _settings.DesktopWidgetLocked;
-        UnpinnedIcon.Visibility = isLocked ? Visibility.Collapsed : Visibility.Visible;
-        PinnedIcon.Visibility = isLocked ? Visibility.Visible : Visibility.Collapsed;
+        UnlockedIcon.Visibility = isLocked ? Visibility.Collapsed : Visibility.Visible;
+        LockedIcon.Visibility = isLocked ? Visibility.Visible : Visibility.Collapsed;
         ToolTipService.SetToolTip(LockButton, isLocked ? "已固定位置（点击取消固定）" : "拖动标题栏可移动（点击固定位置）");
+    }
+
+    private void ApplyPinVisuals()
+    {
+        bool isAlwaysOnTop = _settings.DesktopWidgetAlwaysOnTop;
+        UnpinnedIcon.Visibility = isAlwaysOnTop ? Visibility.Collapsed : Visibility.Visible;
+        PinnedIcon.Visibility = isAlwaysOnTop ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(PinButton, isAlwaysOnTop ? "已始终在最前（点击取消置顶）" : "始终在最前");
+    }
+
+    private static bool AreSubtitleItemsEqual(
+        IEnumerable<SubtitleItemSetting> left,
+        IEnumerable<SubtitleItemSetting> right)
+    {
+        List<SubtitleItemSetting> leftNormalized = AppSettings.NormalizeSubtitleItems(left);
+        List<SubtitleItemSetting> rightNormalized = AppSettings.NormalizeSubtitleItems(right);
+        if (leftNormalized.Count != rightNormalized.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < leftNormalized.Count; i++)
+        {
+            if (!leftNormalized[i].ValueEquals(rightNormalized[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool AreDisabledHolidaysEqual(
+        IDictionary<SubtitleKind, List<string>> left,
+        IDictionary<SubtitleKind, List<string>> right)
+    {
+        Dictionary<SubtitleKind, List<string>> leftNormalized = AppSettings.NormalizeDisabledHolidays(left);
+        Dictionary<SubtitleKind, List<string>> rightNormalized = AppSettings.NormalizeDisabledHolidays(right);
+        if (leftNormalized.Count != rightNormalized.Count)
+        {
+            return false;
+        }
+
+        foreach ((SubtitleKind kind, List<string> leftNames) in leftNormalized)
+        {
+            if (!rightNormalized.TryGetValue(kind, out List<string>? rightNames)
+                || !leftNames.SequenceEqual(rightNames, StringComparer.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void SyncVisibilityAndPlacement(bool repositionFromSettings)
@@ -380,7 +550,7 @@ public sealed partial class DesktopWidgetWindow : Window
             AppWindow.Show(false);
         }
 
-        PlaceJustAboveDesktop();
+        ApplyZOrder();
     }
 
     private void UpdateWindowBounds(bool useSettingsOrDefaultPosition)
@@ -465,12 +635,22 @@ public sealed partial class DesktopWidgetWindow : Window
         CalendarGridRepeater.ItemsSource = _currentCells;
         WeekNumbersRepeater.ItemsSource = result.WeekNumbers;
         HeaderTitleText.Text = $"{_displayYear}年{_displayMonth}月";
+        UpdateTodayButtonVisibility();
 
         if (AppWindow.IsVisible)
         {
             UpdateWindowBounds(useSettingsOrDefaultPosition: false);
-            PlaceJustAboveDesktop();
+            ApplyZOrder();
         }
+    }
+
+    private void UpdateTodayButtonVisibility()
+    {
+        bool isAtToday = _displayYear == _currentToday.Year
+            && _displayMonth == _currentToday.Month
+            && (!_selectedDate.HasValue || _selectedDate.Value.Date == _currentToday.Date);
+
+        TodayButton.Visibility = isAtToday ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void CheckAndRefreshIfDateChanged()
@@ -626,7 +806,7 @@ public sealed partial class DesktopWidgetWindow : Window
         _isDragging = false;
         HeaderDragBar.ReleasePointerCapture(pointer);
         SaveCurrentWindowPosition();
-        PlaceJustAboveDesktop();
+        ApplyZOrder();
     }
 
     private void OnTodayButtonClick(object sender, RoutedEventArgs e)
@@ -644,6 +824,12 @@ public sealed partial class DesktopWidgetWindow : Window
     {
         bool nextLocked = !_settings.DesktopWidgetLocked;
         _settingsService.Update(s => s.DesktopWidgetLocked = nextLocked);
+    }
+
+    private void OnPinButtonClick(object sender, RoutedEventArgs e)
+    {
+        bool nextAlwaysOnTop = !_settings.DesktopWidgetAlwaysOnTop;
+        _settingsService.Update(s => s.DesktopWidgetAlwaysOnTop = nextAlwaysOnTop);
     }
 
     private void OnMonthCalendarPointerWheelChanged(object sender, PointerRoutedEventArgs e)
@@ -696,6 +882,8 @@ public sealed partial class DesktopWidgetWindow : Window
         {
             item.IsSelected = item.Date == cell.Date;
         }
+
+        UpdateTodayButtonVisibility();
     }
 
     private void OnDayCellPointerEntered(object sender, PointerRoutedEventArgs e)

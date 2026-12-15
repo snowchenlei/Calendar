@@ -19,6 +19,10 @@
                     <SolidColorBrush x:Key="CalendarWorkBadgeBgBrush" Color="#18000000" />
                     <SolidColorBrush x:Key="CalendarWorkBadgeFgBrush" Color="#4F555E" />
                     <SolidColorBrush x:Key="CalendarTodayBadgeBgBrush" Color="#2EFFFFFF" />
+                    <SolidColorBrush x:Key="CalendarRelativeDayBadgeBgBrush" Color="#1A2B7CD3" />
+                    <SolidColorBrush x:Key="CalendarRelativeDayBadgeFgBrush" Color="#2B7CD3" />
+                    <SolidColorBrush x:Key="CalendarRecommendBadgeBgBrush" Color="#1F107C10" />
+                    <SolidColorBrush x:Key="CalendarRecommendBadgeFgBrush" Color="#0F7A0F" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="CalendarWeekendTextBrush" Color="#F27B7B" />
@@ -30,6 +34,10 @@
                     <SolidColorBrush x:Key="CalendarWorkBadgeBgBrush" Color="#22FFFFFF" />
                     <SolidColorBrush x:Key="CalendarWorkBadgeFgBrush" Color="#C8CDD5" />
                     <SolidColorBrush x:Key="CalendarTodayBadgeBgBrush" Color="#26000000" />
+                    <SolidColorBrush x:Key="CalendarRelativeDayBadgeBgBrush" Color="#2E4A8FD2" />
+                    <SolidColorBrush x:Key="CalendarRelativeDayBadgeFgBrush" Color="#7CC4FA" />
+                    <SolidColorBrush x:Key="CalendarRecommendBadgeBgBrush" Color="#2E6CCB5E" />
+                    <SolidColorBrush x:Key="CalendarRecommendBadgeFgBrush" Color="#6CCB5E" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

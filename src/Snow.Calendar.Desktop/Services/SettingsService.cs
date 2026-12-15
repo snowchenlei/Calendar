@@ -136,6 +136,12 @@ public sealed class SettingsService
                 settings.DesktopWidgetLocked = widgetLockedElement.GetBoolean();
             }
 
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetAlwaysOnTop), out JsonElement widgetAlwaysOnTopElement)
+                && widgetAlwaysOnTopElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.DesktopWidgetAlwaysOnTop = widgetAlwaysOnTopElement.GetBoolean();
+            }
+
             if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DesktopWidgetClickThrough), out JsonElement widgetClickThroughElement)
                 && widgetClickThroughElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
             {

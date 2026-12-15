@@ -63,7 +63,8 @@
                     CornerRadius="6"
                     FontSize="13"
                     FontWeight="SemiBold"
-                    Style="{StaticResource SubtleButtonStyle}" />
+                    Style="{StaticResource SubtleButtonStyle}"
+                    Visibility="Collapsed" />
 
                 <Button
                     x:Name="PrevButton"

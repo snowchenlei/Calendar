@@ -267,6 +267,16 @@
         public string SolarPlanet { get; set; }
 
         public DayType DayType { get; set; }
+
+        /// <summary>
+        /// 每日宜
+        /// </summary>
+        public List<string> Recommends { get; set; } = [];
+
+        /// <summary>
+        /// 每日忌
+        /// </summary>
+        public List<string> Avoids { get; set; } = [];
     }
 
     /// <summary>
