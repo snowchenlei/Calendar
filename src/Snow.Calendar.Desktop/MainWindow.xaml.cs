@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -17,8 +18,6 @@ public sealed partial class MainWindow : Window
     private const double BaseFlyoutWidthDip = 368;
     private const double WeekNumberColumnExtraWidthDip = 34;
     private const double BaseFlyoutHeightDip = 392;
-    // 6 行日历实际渲染高度约为 392 DIP（每行含 2 DIP 间距约 48 DIP），以此作为动态行数步进以保持 4/5/6 行底部留白一致。
-    private const double RowHeightStepDip = 48;
     private const double WorkAreaMarginDip = 12;
 
     private const int MinSupportedYear = 1901;
@@ -36,6 +35,7 @@ public sealed partial class MainWindow : Window
     private readonly CalendarGridService _gridService;
     private readonly SettingsService _settingsService;
     private readonly IntPtr _hwnd;
+    private readonly DayDetailWindow _detailWindow;
     private readonly DispatcherQueueTimer _midnightTimer;
 
     private AppSettings _settings;
@@ -43,6 +43,11 @@ public sealed partial class MainWindow : Window
     private int _displayYear;
     private int _displayMonth;
     private DateTime? _selectedDate;
+    private bool _isDetailOpen;
+    private DateTime? _detailDate;
+    private RectInt32 _lastMainRectPx;
+    private NativeMethods.RECT _lastWorkAreaPx;
+    private double _lastScale = 1.0;
 
     private CalendarViewMode _viewMode = CalendarViewMode.MonthGrid;
     private int _pickerYear;
@@ -68,6 +73,10 @@ public sealed partial class MainWindow : Window
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigureFlyoutWindow();
         InitializePickerGridCells();
+
+        _detailWindow = new DayDetailWindow(_hwnd);
+        _detailWindow.CloseRequested += OnDetailWindowCloseRequested;
+        _detailWindow.Deactivated += OnDetailWindowDeactivated;
 
         _currentToday = DateTime.Today;
         _displayYear = _currentToday.Year;
@@ -111,6 +120,7 @@ public sealed partial class MainWindow : Window
     public void ShowFlyout()
     {
         CheckAndRefreshIfDateChanged();
+        CloseDayDetail(resize: false);
 
         if (_viewMode != CalendarViewMode.MonthGrid)
         {
@@ -125,6 +135,7 @@ public sealed partial class MainWindow : Window
 
     public void HideFlyout()
     {
+        CloseDayDetail(resize: false);
         if (AppWindow.IsVisible)
         {
             AppWindow.Hide();
@@ -141,6 +152,9 @@ public sealed partial class MainWindow : Window
     {
         _isExiting = true;
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _detailWindow.CloseRequested -= OnDetailWindowCloseRequested;
+        _detailWindow.Deactivated -= OnDetailWindowDeactivated;
+        _detailWindow.ForceClose();
         _midnightTimer.Stop();
         Close();
     }
@@ -208,6 +222,10 @@ public sealed partial class MainWindow : Window
         {
             RefreshPickerItems();
         }
+        if (_isDetailOpen && _detailDate.HasValue)
+        {
+            RenderDayDetail(_detailDate.Value);
+        }
         UpdateHeaderTitle();
     }
 
@@ -245,13 +263,19 @@ public sealed partial class MainWindow : Window
             _settings = updatedSettings;
             ApplySettingsVisuals();
             RefreshCalendarGrid();
+            if (_isDetailOpen && _detailDate.HasValue)
+            {
+                RenderDayDetail(_detailDate.Value);
+            }
             ResizeIfVisible();
         });
     }
 
     private void ApplySettingsVisuals()
     {
-        RootGrid.RequestedTheme = _settings.ToElementTheme();
+        ElementTheme theme = _settings.ToElementTheme();
+        RootGrid.RequestedTheme = theme;
+        _detailWindow.ApplyTheme(theme);
         WeekdayHeaderRepeater.ItemsSource = CalendarGridService.BuildWeekdayHeaders(_settings.FirstDayOfWeek);
 
         Visibility weekVisibility = _settings.ShowWeekNumbers ? Visibility.Visible : Visibility.Collapsed;
@@ -273,14 +297,20 @@ public sealed partial class MainWindow : Window
         _currentRowCount = result.RowCount;
         CalendarGridRepeater.ItemsSource = _currentCells;
         WeekNumbersRepeater.ItemsSource = result.WeekNumbers;
+        UpdateCalendarRowHeights();
         UpdateHeaderTitle();
         ResizeIfVisible();
     }
 
-    private void NavigateToMonth(int year, int month, DateTime? selectDate = null)
+    private void NavigateToMonth(int year, int month, DateTime? selectDate = null, bool collapseDetail = true)
     {
         year = ClampYear(year);
         month = Math.Clamp(month, 1, 12);
+
+        if (collapseDetail)
+        {
+            CloseDayDetail(resize: false);
+        }
 
         if (selectDate.HasValue)
         {
@@ -319,12 +349,22 @@ public sealed partial class MainWindow : Window
     {
         DateTime today = DateTime.Today;
         _currentToday = today;
-        NavigateToMonth(today.Year, today.Month, selectDate: today);
+        bool keepDetailOpen = _isDetailOpen;
+        NavigateToMonth(today.Year, today.Month, selectDate: today, collapseDetail: false);
+        if (keepDetailOpen)
+        {
+            OpenOrUpdateDayDetail(today);
+        }
         RootGrid.Focus(FocusState.Programmatic);
     }
 
     private void SetViewMode(CalendarViewMode mode)
     {
+        if (mode != CalendarViewMode.MonthGrid)
+        {
+            CloseDayDetail(resize: false);
+        }
+
         if (mode == CalendarViewMode.MonthPicker && _viewMode == CalendarViewMode.MonthGrid)
         {
             _pickerYear = _displayYear;
@@ -560,7 +600,7 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
 
-        // 点击灰显的上月末或下月初补齐日期：自动切换到该日期所属月份并高亮选中该日
+        // 点击非本月补齐日期：自动切换到该日期所属月份、高亮选中该日并展开/刷新详情
         if (!cell.IsCurrentMonth)
         {
             int targetYear = cell.Date.Year;
@@ -569,15 +609,90 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            NavigateToMonth(cell.Date.Year, cell.Date.Month, selectDate: cell.Date);
+            NavigateToMonth(cell.Date.Year, cell.Date.Month, selectDate: cell.Date, collapseDetail: false);
+            OpenOrUpdateDayDetail(cell.Date);
             return;
         }
 
-        // 点击本月日期：仅切换独立选中高亮态，保留「今天」标识
+        // 再次点击当前已展开详情的同一日期：收起详情栏
+        if (_isDetailOpen && _detailDate.HasValue && _detailDate.Value.Date == cell.Date.Date)
+        {
+            CloseDayDetail(resize: true);
+            return;
+        }
+
+        // 点击本月日期：切换独立选中高亮态并展开/切换左侧单日详情栏
         _selectedDate = cell.Date;
         foreach (CalendarDayCell item in _currentCells)
         {
             item.IsSelected = item.Date == cell.Date;
+        }
+
+        OpenOrUpdateDayDetail(cell.Date);
+    }
+
+    private void OnDetailWindowCloseRequested()
+    {
+        CloseDayDetail(resize: false);
+        if (AppWindow.IsVisible)
+        {
+            NativeMethods.SetForegroundWindow(_hwnd);
+            RootGrid.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private void OnDetailWindowDeactivated()
+    {
+        ScheduleFocusLostCheck();
+    }
+
+    private void OnCalendarGridHostSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateCalendarRowHeights();
+    }
+
+    private void OpenOrUpdateDayDetail(DateTime date)
+    {
+        _detailDate = date.Date;
+        _isDetailOpen = true;
+        RenderDayDetail(_detailDate.Value);
+
+        if (AppWindow.IsVisible)
+        {
+            (int mainVisibleLeftPx, int frameInsetXPx) = GetMainVisibleHorizontalMetrics();
+            _detailWindow.ShowNextTo(_lastMainRectPx, mainVisibleLeftPx, frameInsetXPx, _lastWorkAreaPx.Left, _lastScale);
+        }
+    }
+
+    private void CloseDayDetail(bool resize)
+    {
+        _isDetailOpen = false;
+        _detailDate = null;
+        _detailWindow.HideDetail();
+    }
+
+    private void RenderDayDetail(DateTime date)
+    {
+        CalendarDayDetail detail = _gridService.BuildDayDetail(date, _currentToday, _settings);
+        _detailWindow.UpdateDetail(detail);
+    }
+
+    private void UpdateCalendarRowHeights()
+    {
+        double availableHeight = CalendarGridHost.ActualHeight;
+        if (availableHeight <= 0 || _currentRowCount <= 0)
+        {
+            return;
+        }
+
+        double rowSpacing = CalendarGridLayout.MinRowSpacing;
+        double targetRowHeight = Math.Floor((availableHeight - rowSpacing * (_currentRowCount - 1)) / _currentRowCount);
+        targetRowHeight = Math.Max(44, targetRowHeight);
+
+        if (Math.Abs(CalendarGridLayout.MinItemHeight - targetRowHeight) >= 0.5)
+        {
+            CalendarGridLayout.MinItemHeight = targetRowHeight;
+            WeekNumbersLayout.MinItemHeight = targetRowHeight;
         }
     }
 
@@ -644,18 +759,10 @@ public sealed partial class MainWindow : Window
     }
 
     private double ComputeFlyoutWidthDip() =>
-        BaseFlyoutWidthDip + (_settings.ShowWeekNumbers ? WeekNumberColumnExtraWidthDip : 0);
+        BaseFlyoutWidthDip
+        + (_settings.ShowWeekNumbers ? WeekNumberColumnExtraWidthDip : 0);
 
-    private double ComputeFlyoutHeightDip()
-    {
-        if (_viewMode != CalendarViewMode.MonthGrid)
-        {
-            return BaseFlyoutHeightDip;
-        }
-
-        int collapsedRows = Math.Clamp(CalendarGridService.MaxRowCount - _currentRowCount, 0, 2);
-        return BaseFlyoutHeightDip - collapsedRows * RowHeightStepDip;
-    }
+    private double ComputeFlyoutHeightDip() => BaseFlyoutHeightDip;
 
     private void PositionAtWorkAreaBottomRight(bool useCursorMonitor)
     {
@@ -675,19 +782,64 @@ public sealed partial class MainWindow : Window
         int x = workArea.Right - widthPx - marginPx;
         int y = workArea.Bottom - heightPx - marginPx;
 
-        AppWindow.MoveAndResize(new RectInt32(x, y, widthPx, heightPx));
+        _lastMainRectPx = new RectInt32(x, y, widthPx, heightPx);
+        _lastWorkAreaPx = workArea;
+        _lastScale = scale;
+
+        AppWindow.MoveAndResize(_lastMainRectPx);
+
+        if (_isDetailOpen)
+        {
+            (int mainVisibleLeftPx, int frameInsetXPx) = GetMainVisibleHorizontalMetrics();
+            _detailWindow.PositionNextTo(_lastMainRectPx, mainVisibleLeftPx, frameInsetXPx, _lastWorkAreaPx.Left, _lastScale);
+        }
+    }
+
+    private (int VisibleLeftPx, int FrameInsetXPx) GetMainVisibleHorizontalMetrics()
+    {
+        if (NativeMethods.GetWindowRect(_hwnd, out NativeMethods.RECT windowRect)
+            && NativeMethods.DwmGetWindowAttribute(
+                _hwnd,
+                NativeMethods.DWMWA_EXTENDED_FRAME_BOUNDS,
+                out NativeMethods.RECT extendedBounds,
+                Marshal.SizeOf<NativeMethods.RECT>()) == 0)
+        {
+            int frameInsetX = Math.Max(0, windowRect.Right - extendedBounds.Right);
+            return (extendedBounds.Left, frameInsetX);
+        }
+
+        return (_lastMainRectPx.X, 0);
     }
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
+            ScheduleFocusLostCheck();
+        }
+    }
+
+    private void ScheduleFocusLostCheck()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isExiting || !AppWindow.IsVisible)
+            {
+                return;
+            }
+
+            IntPtr foreground = NativeMethods.GetForegroundWindow();
+            if (foreground == _hwnd || foreground == _detailWindow.Hwnd)
+            {
+                return;
+            }
+
             _lastDeactivatedUtc = DateTime.UtcNow;
             if (_settings.AutoCloseOnFocusLost)
             {
                 HideFlyout();
             }
-        }
+        });
     }
 
     private void OnRootGridKeyDown(object sender, KeyRoutedEventArgs e)
@@ -698,6 +850,12 @@ public sealed partial class MainWindow : Window
             if (_viewMode != CalendarViewMode.MonthGrid)
             {
                 SetViewMode(CalendarViewMode.MonthGrid);
+                return;
+            }
+
+            if (_isDetailOpen)
+            {
+                CloseDayDetail(resize: true);
                 return;
             }
 

@@ -129,6 +129,163 @@ public sealed class CalendarGridService(ICalendarService calendarService)
         };
     }
 
+    public CalendarDayDetail BuildDayDetail(DateTime date, DateTime today, AppSettings settings)
+    {
+        DateTime targetDate = date.Date;
+        DateTime todayDate = today.Date;
+        CalendarDate calendarDate = calendarService.GetCalendarDate(targetDate);
+        CalendarDay day = calendarDate.CalendarDay;
+        CalendarMonth lunarMonth = calendarDate.CalendarMonth;
+        CalendarYear lunarYear = calendarDate.CalendarYear;
+
+        bool isWeekend = targetDate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+        DayType effectiveDayType = settings.ShowHolidayAdjustments
+            ? day.DayType
+            : (isWeekend ? DayType.Weekend : DayType.Workday);
+
+        string dayTypeLabel = effectiveDayType switch
+        {
+            DayType.Holiday => "法定放假日",
+            DayType.CompensationWork => "调休补班日",
+            DayType.Weekend => "周末",
+            _ => "工作日"
+        };
+
+        int dayDiff = (targetDate - todayDate).Days;
+        string relativeDayText = dayDiff switch
+        {
+            0 => "今天",
+            1 => "明天",
+            -1 => "昨天",
+            > 1 => $"{dayDiff}天后",
+            _ => $"{-dayDiff}天前"
+        };
+
+        string monthName = lunarMonth.LunarMonthText.TrimStart('闰');
+        string lunarMonthLabel = $"{(lunarMonth.IsLeapLunarMonth ? "闰" : string.Empty)}{monthName}月";
+        string lunarDateText = $"农历{lunarMonthLabel}{day.LunarDayText}";
+        string sexagenaryText = $"{lunarYear.LunarYearSexagenary}({lunarYear.LunarYearAnimal})年 {lunarMonth.LunarMonthSexagenary}月 {day.LunarDaySexagenary}日";
+
+        List<string> holidays = ResolveDetailHolidays(day, settings);
+
+        DayOfWeek firstDayOfWeek = settings.ToSystemDayOfWeek();
+        int offsetFromWeekStart = ((int)targetDate.DayOfWeek - (int)firstDayOfWeek + ColumnsPerWeek) % ColumnsPerWeek;
+        DateTime weekEndDate = targetDate.AddDays(ColumnsPerWeek - 1 - offsetFromWeekStart);
+        int weekOfYear = Gregorian.GetWeekOfYear(weekEndDate, CalendarWeekRule.FirstDay, firstDayOfWeek);
+
+        string solarTermSummary = FormatSolarTermSummary(day.SolarTerm, day.SolarTermDays);
+
+        return new CalendarDayDetail
+        {
+            Date = targetDate,
+            SolarDateTitle = $"{targetDate.Year}年{targetDate.Month}月{targetDate.Day}日",
+            WeekdayText = FormatChineseWeekday(targetDate.DayOfWeek),
+            RelativeDayText = relativeDayText,
+            EffectiveDayType = effectiveDayType,
+            DayTypeLabel = dayTypeLabel,
+            LunarDateText = lunarDateText,
+            SexagenaryText = sexagenaryText,
+            Holidays = holidays,
+            SolarTermSummary = solarTermSummary,
+            YearProgressText = $"第 {day.DayOfYear} 天 · 第 {weekOfYear} 周"
+        };
+    }
+
+    private static string FormatChineseWeekday(DayOfWeek dayOfWeek) => dayOfWeek switch
+    {
+        DayOfWeek.Sunday => "星期日",
+        DayOfWeek.Monday => "星期一",
+        DayOfWeek.Tuesday => "星期二",
+        DayOfWeek.Wednesday => "星期三",
+        DayOfWeek.Thursday => "星期四",
+        DayOfWeek.Friday => "星期五",
+        DayOfWeek.Saturday => "星期六",
+        _ => string.Empty
+    };
+
+    private static string FormatSolarTermSummary(string solarTerm, string solarTermDays)
+    {
+        string cleaned = solarTermDays
+            .Replace("\"", string.Empty, StringComparison.Ordinal)
+            .Replace("(", " · ", StringComparison.Ordinal)
+            .Replace(")", string.Empty, StringComparison.Ordinal)
+            .Trim();
+
+        if (!string.IsNullOrWhiteSpace(solarTerm))
+        {
+            int separatorIndex = cleaned.IndexOf(" · ", StringComparison.Ordinal);
+            if (separatorIndex >= 0)
+            {
+                return $"今日{solarTerm.Trim()}{cleaned[separatorIndex..]}";
+            }
+
+            return $"今日{solarTerm.Trim()}";
+        }
+
+        return cleaned;
+    }
+
+    private static List<string> ResolveDetailHolidays(CalendarDay day, AppSettings settings)
+    {
+        List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
+        HashSet<SubtitleKind> enabledKinds = subtitleItems
+            .Where(item => item.Enabled)
+            .Select(item => item.Kind)
+            .ToHashSet();
+
+        List<string> holidays = [];
+        HashSet<string> seen = new(StringComparer.Ordinal);
+
+        if (enabledKinds.Contains(SubtitleKind.LunarHoliday)
+            && !string.IsNullOrWhiteSpace(day.LunarHoliday.Key)
+            && settings.IsHolidayEnabled(SubtitleKind.LunarHoliday, day.LunarHoliday.Key))
+        {
+            AddHolidayTokens(holidays, seen, day.LunarHoliday.Value, day.LunarHoliday.Key);
+        }
+
+        if (enabledKinds.Contains(SubtitleKind.SolarHoliday)
+            && !string.IsNullOrWhiteSpace(day.SolarHoliday.Key)
+            && settings.IsHolidayEnabled(SubtitleKind.SolarHoliday, day.SolarHoliday.Key))
+        {
+            AddHolidayTokens(holidays, seen, day.SolarHoliday.Value, day.SolarHoliday.Key);
+        }
+
+        if (enabledKinds.Contains(SubtitleKind.WeekHoliday)
+            && !string.IsNullOrWhiteSpace(day.WeekDayHoliday)
+            && settings.IsHolidayEnabled(SubtitleKind.WeekHoliday, day.WeekDayHoliday))
+        {
+            string name = day.WeekDayHoliday.Trim();
+            if (seen.Add(name))
+            {
+                holidays.Add(name);
+            }
+        }
+
+        return holidays;
+    }
+
+    private static void AddHolidayTokens(List<string> target, HashSet<string> seen, string? rawAll, string fallbackKey)
+    {
+        if (!string.IsNullOrWhiteSpace(rawAll))
+        {
+            foreach (string token in rawAll.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (seen.Add(token))
+                {
+                    target.Add(token);
+                }
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(fallbackKey))
+        {
+            string trimmed = fallbackKey.Trim();
+            if (seen.Add(trimmed))
+            {
+                target.Add(trimmed);
+            }
+        }
+    }
+
     public static WeekdayHeaderItem[] BuildWeekdayHeaders(WeekStartDay weekStartDay) =>
         weekStartDay == WeekStartDay.Sunday
             ? new[]

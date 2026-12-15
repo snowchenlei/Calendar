@@ -198,6 +198,7 @@
                         VerticalAlignment="Stretch">
                         <ItemsRepeater.Layout>
                             <UniformGridLayout
+                                x:Name="WeekNumbersLayout"
                                 ItemsStretch="Fill"
                                 MaximumRowsOrColumns="1"
                                 MinItemHeight="44"
@@ -229,13 +230,17 @@
                 </Grid>
 
                 <!-- 月历日期网格（无悬停 ToolTip） -->
-                <ItemsRepeater
-                    x:Name="CalendarGridRepeater"
+                <Grid
+                    x:Name="CalendarGridHost"
                     Grid.Row="1"
                     Grid.Column="1"
+                    SizeChanged="OnCalendarGridHostSizeChanged">
+                <ItemsRepeater
+                    x:Name="CalendarGridRepeater"
                     VerticalAlignment="Stretch">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout
+                            x:Name="CalendarGridLayout"
                             ItemsStretch="Fill"
                             MaximumRowsOrColumns="7"
                             MinColumnSpacing="2"
@@ -418,6 +423,7 @@
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
+                </Grid>
             </Grid>
 
             <!-- 快速年份与月份选择面板（4×3 宫格，全区域等分） -->
