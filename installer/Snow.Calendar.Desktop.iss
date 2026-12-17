@@ -80,8 +80,14 @@ Root: HKCU; Subkey: "{#StartupRunKey}"; ValueType: string; ValueName: "{#Startup
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "安装完成后立即启动 {#MyAppDisplayName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: ShouldRestartAfterSilentInstall
 
 [Code]
+function ShouldRestartAfterSilentInstall(): Boolean;
+begin
+  Result := WizardSilent and (CompareText(ExpandConstant('{param:restartapp|0}'), '1') = 0);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('autostart') then

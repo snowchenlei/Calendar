@@ -14,69 +14,50 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 详情顶部：日期类型标签与收起按钮 -->
-        <Grid Grid.Row="0" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <Grid Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <Border
-                    x:Name="DetailHolidayBadge"
-                    Padding="8,2"
-                    Background="{ThemeResource CalendarHolidayBadgeBgBrush}"
-                    CornerRadius="4"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        FontSize="11"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource CalendarHolidayBadgeFgBrush}"
-                        Text="法定放假日" />
-                </Border>
-                <Border
-                    x:Name="DetailWorkBadge"
-                    Padding="8,2"
-                    Background="{ThemeResource CalendarWorkBadgeBgBrush}"
-                    CornerRadius="4"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        FontSize="11"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource CalendarWorkBadgeFgBrush}"
-                        Text="调休补班日" />
-                </Border>
-                <Border
-                    x:Name="DetailWeekendBadge"
-                    Padding="8,2"
-                    Background="{ThemeResource CalendarHolidayCellBgBrush}"
-                    CornerRadius="4"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        FontSize="11"
-                        FontWeight="SemiBold"
-                        Foreground="{ThemeResource CalendarWeekendTextBrush}"
-                        Text="周末" />
-                </Border>
-            </Grid>
-
-            <Button
-                x:Name="DetailCloseButton"
-                Grid.Column="1"
-                Width="26"
-                Height="26"
-                Padding="0"
-                AutomationProperties.Name="收起详情"
-                Click="OnDetailCloseButtonClick"
-                CornerRadius="6"
-                Style="{StaticResource SubtleButtonStyle}"
-                ToolTipService.ToolTip="收起详情">
-                <FontIcon
-                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                    FontSize="10"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Glyph="&#xE711;" />
-            </Button>
+        <!-- 详情顶部：日期类型标签（无标签时整体折叠） -->
+        <Grid
+            x:Name="DetailTypeHeaderPanel"
+            Grid.Row="0"
+            Margin="0,0,0,8"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            Visibility="Collapsed">
+            <Border
+                x:Name="DetailHolidayBadge"
+                Padding="8,2"
+                Background="{ThemeResource CalendarHolidayBadgeBgBrush}"
+                CornerRadius="4"
+                Visibility="Collapsed">
+                <TextBlock
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource CalendarHolidayBadgeFgBrush}"
+                    Text="法定放假日" />
+            </Border>
+            <Border
+                x:Name="DetailWorkBadge"
+                Padding="8,2"
+                Background="{ThemeResource CalendarWorkBadgeBgBrush}"
+                CornerRadius="4"
+                Visibility="Collapsed">
+                <TextBlock
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource CalendarWorkBadgeFgBrush}"
+                    Text="调休补班日" />
+            </Border>
+            <Border
+                x:Name="DetailWeekendBadge"
+                Padding="8,2"
+                Background="{ThemeResource CalendarHolidayCellBgBrush}"
+                CornerRadius="4"
+                Visibility="Collapsed">
+                <TextBlock
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource CalendarWeekendTextBrush}"
+                    Text="周末" />
+            </Border>
         </Grid>
 
         <!-- 详情内容卡片区 -->

@@ -236,7 +236,7 @@ public sealed partial class MainWindow : Window
 
     private void ConfigureFlyoutWindow()
     {
-        SystemBackdrop = new DesktopAcrylicBackdrop();
+        SystemBackdrop = new AlwaysActiveDesktopAcrylicBackdrop(_hwnd);
         ExtendsContentIntoTitleBar = true;
 
         AppWindow.IsShownInSwitchers = false;
@@ -389,15 +389,10 @@ public sealed partial class MainWindow : Window
         ResizeIfVisible();
     }
 
-    private void NavigateToMonth(int year, int month, DateTime? selectDate = null, bool collapseDetail = true)
+    private void NavigateToMonth(int year, int month, DateTime? selectDate = null)
     {
         year = ClampYear(year);
         month = Math.Clamp(month, 1, 12);
-
-        if (collapseDetail)
-        {
-            CloseDayDetail(persistState: false);
-        }
 
         if (selectDate.HasValue)
         {
@@ -437,7 +432,7 @@ public sealed partial class MainWindow : Window
         DateTime today = DateTime.Today;
         _currentToday = today;
         bool keepDetailOpen = _isDetailOpen;
-        NavigateToMonth(today.Year, today.Month, selectDate: today, collapseDetail: false);
+        NavigateToMonth(today.Year, today.Month, selectDate: today);
         if (keepDetailOpen)
         {
             OpenOrUpdateDayDetail(today);
@@ -447,11 +442,6 @@ public sealed partial class MainWindow : Window
 
     private void SetViewMode(CalendarViewMode mode)
     {
-        if (mode != CalendarViewMode.MonthGrid)
-        {
-            CloseDayDetail(persistState: false);
-        }
-
         if (mode == CalendarViewMode.MonthPicker && _viewMode == CalendarViewMode.MonthGrid)
         {
             _pickerYear = _displayYear;
@@ -698,7 +688,9 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
 
-        // 点击非本月补齐日期：自动切换到该日期所属月份、高亮选中该日并展开/刷新详情
+        bool isSameDetailDate = _isDetailOpen && _detailDate.HasValue && _detailDate.Value.Date == cell.Date.Date;
+
+        // 点击非本月补齐日期：自动切换到该日期所属月份；若点击的正是当前已展开详情的同日期则收起详情，否则展开/刷新详情
         if (!cell.IsCurrentMonth)
         {
             int targetYear = cell.Date.Year;
@@ -707,13 +699,20 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            NavigateToMonth(cell.Date.Year, cell.Date.Month, selectDate: cell.Date, collapseDetail: false);
-            OpenOrUpdateDayDetail(cell.Date);
+            NavigateToMonth(cell.Date.Year, cell.Date.Month, selectDate: cell.Date);
+            if (isSameDetailDate)
+            {
+                CloseDayDetail(persistState: true);
+            }
+            else
+            {
+                OpenOrUpdateDayDetail(cell.Date);
+            }
             return;
         }
 
         // 再次点击当前已展开详情的同一日期：收起详情栏并记住状态
-        if (_isDetailOpen && _detailDate.HasValue && _detailDate.Value.Date == cell.Date.Date)
+        if (isSameDetailDate)
         {
             CloseDayDetail(persistState: true);
             return;

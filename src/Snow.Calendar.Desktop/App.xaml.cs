@@ -9,6 +9,8 @@ public partial class App : Application
 {
     private SettingsService? _settingsService;
     private StartupService? _startupService;
+    private UpdateService? _updateService;
+    private CancellationTokenSource? _startupUpdateCts;
     private Resource? _resource;
     private MainWindow? _mainWindow;
     private DesktopWidgetWindow? _desktopWidgetWindow;
@@ -25,6 +27,8 @@ public partial class App : Application
         _settingsService = new SettingsService();
         _startupService = new StartupService();
         _startupService.SyncExecutablePathIfEnabled();
+        UpdateService.CleanupDownloadedUpdates();
+        _updateService = new UpdateService();
 
         Resource resource = new OfflineResource();
         _resource = resource;
@@ -45,6 +49,7 @@ public partial class App : Application
             Models.AppSettings current = _settingsService.Current;
             return (current.DesktopWidgetEnabled, current.DesktopWidgetLocked, current.DesktopWidgetAlwaysOnTop, current.DesktopWidgetClickThrough);
         };
+        _trayIconService.GetHasAvailableUpdate = () => _updateService?.HasAvailableUpdate == true;
         _trayIconService.LeftClicked += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ToggleRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ToggleFlyout);
         _trayIconService.ShowRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(_mainWindow.ShowFlyout);
@@ -64,11 +69,43 @@ public partial class App : Application
         });
         _trayIconService.ExitRequested += () => _mainWindow.DispatcherQueue.TryEnqueue(ExitApplication);
         _trayIconService.Initialize();
+
+        if (_settingsService.Current.AutoCheckUpdates)
+        {
+            ScheduleStartupUpdateCheck();
+        }
+    }
+
+    private void ScheduleStartupUpdateCheck()
+    {
+        UpdateService? updateService = _updateService;
+        if (updateService is null)
+        {
+            return;
+        }
+
+        _startupUpdateCts?.Cancel();
+        _startupUpdateCts?.Dispose();
+        _startupUpdateCts = new CancellationTokenSource();
+        CancellationToken token = _startupUpdateCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
+                await updateService.CheckForUpdatesAsync(token).ConfigureAwait(false);
+            }
+            catch
+            {
+                // 启动后台检查更新失败时静默忽略，不打断本地离线使用体验。
+            }
+        }, token);
     }
 
     private void OpenSettingsWindow()
     {
-        if (_settingsService is null || _startupService is null || _resource is null)
+        if (_settingsService is null || _startupService is null || _updateService is null || _resource is null)
         {
             return;
         }
@@ -79,7 +116,7 @@ public partial class App : Application
             return;
         }
 
-        SettingsWindow window = new(_settingsService, _startupService, _resource);
+        SettingsWindow window = new(_settingsService, _startupService, _updateService, _resource, ExitApplication);
         window.Closed += OnSettingsWindowClosed;
         _settingsWindow = window;
         window.BringToFront();
@@ -100,6 +137,13 @@ public partial class App : Application
 
     private void ExitApplication()
     {
+        _startupUpdateCts?.Cancel();
+        _startupUpdateCts?.Dispose();
+        _startupUpdateCts = null;
+
+        _updateService?.Dispose();
+        _updateService = null;
+
         _trayIconService?.Dispose();
         _trayIconService = null;
 

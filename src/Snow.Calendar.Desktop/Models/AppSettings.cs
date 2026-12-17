@@ -85,6 +85,8 @@ public sealed class AppSettings
 
     public bool AutoCloseOnFocusLost { get; set; } = true;
 
+    public bool AutoCheckUpdates { get; set; } = true;
+
     public bool IsDayDetailExpanded { get; set; } = true;
 
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
@@ -210,6 +212,7 @@ public sealed class AppSettings
         ShowWeekNumbers = ShowWeekNumbers,
         WeekendRestBadgeMode = WeekendRestBadgeMode,
         AutoCloseOnFocusLost = AutoCloseOnFocusLost,
+        AutoCheckUpdates = AutoCheckUpdates,
         IsDayDetailExpanded = IsDayDetailExpanded,
         ThemeMode = ThemeMode,
         DesktopWidgetEnabled = DesktopWidgetEnabled,
@@ -232,6 +235,7 @@ public sealed class AppSettings
             || ShowWeekNumbers != other.ShowWeekNumbers
             || WeekendRestBadgeMode != other.WeekendRestBadgeMode
             || AutoCloseOnFocusLost != other.AutoCloseOnFocusLost
+            || AutoCheckUpdates != other.AutoCheckUpdates
             || IsDayDetailExpanded != other.IsDayDetailExpanded
             || ThemeMode != other.ThemeMode
             || DesktopWidgetEnabled != other.DesktopWidgetEnabled

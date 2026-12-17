@@ -37,27 +37,42 @@ public sealed partial class SettingsWindow : Window
 
     private readonly SettingsService _settingsService;
     private readonly StartupService _startupService;
+    private readonly UpdateService _updateService;
     private readonly Resource _resource;
+    private readonly Action _requestAppExit;
     private readonly IntPtr _hwnd;
     private readonly ObservableCollection<SubtitleSettingRow> _subtitleRows = [];
     private HashSet<SubtitleKind>? _preSearchExpandedKinds;
+    private CancellationTokenSource? _updateOperationCts;
+    private AppUpdateInfo? _pendingUpdate;
+    private bool _isUpdateBusy;
+    private bool _isDownloadingUpdate;
     private bool _isSyncingUi = true;
     private bool _isClosed;
 
-    public SettingsWindow(SettingsService settingsService, StartupService startupService, Resource resource)
+    public SettingsWindow(
+        SettingsService settingsService,
+        StartupService startupService,
+        UpdateService updateService,
+        Resource resource,
+        Action requestAppExit)
     {
         _settingsService = settingsService;
         _startupService = startupService;
+        _updateService = updateService;
         _resource = resource;
+        _requestAppExit = requestAppExit;
         InitializeComponent();
 
         SubtitleListView.ItemsSource = _subtitleRows;
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigureWindow();
+        InitializeUpdateSection();
         SyncUiFromSettings(_settingsService.Current);
 
         _settingsService.SettingsChanged += OnSettingsChanged;
+        _updateService.UpdateStateChanged += OnUpdateStateChanged;
         Closed += OnWindowClosed;
     }
 
@@ -169,6 +184,7 @@ public sealed partial class SettingsWindow : Window
                 && (settings.DesktopWidgetX.HasValue || settings.DesktopWidgetY.HasValue);
             ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
             LaunchAtStartupToggle.IsOn = _startupService.IsEnabled();
+            AutoCheckUpdatesToggle.IsOn = settings.AutoCheckUpdates;
 
             SyncSubtitleRows(settings);
 
@@ -753,6 +769,285 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    private void OnAutoCheckUpdatesToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = AutoCheckUpdatesToggle.IsOn;
+        _settingsService.Update(s => s.AutoCheckUpdates = isOn);
+    }
+
+    private void InitializeUpdateSection()
+    {
+        string modeLabel = _updateService.InstallMode == AppInstallMode.Installed ? "安装版" : "便携版";
+        AppVersionTitleText.Text = $"中华农历 v{_updateService.CurrentVersion}（{modeLabel} · {_updateService.RuntimeId}）";
+
+        if (_updateService.LatestCheckResult is { } cached)
+        {
+            ApplyUpdateInfo(cached);
+        }
+    }
+
+    private void OnUpdateStateChanged(AppUpdateInfo? info)
+    {
+        if (_isClosed || info is null)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosed || _isUpdateBusy)
+            {
+                return;
+            }
+
+            ApplyUpdateInfo(info);
+        });
+    }
+
+    private void ApplyUpdateInfo(AppUpdateInfo info)
+    {
+        if (info.IsUpdateAvailable)
+        {
+            _pendingUpdate = info;
+            if (info.TargetAsset is not null)
+            {
+                UpdateStatusText.Text = info.InstallMode == AppInstallMode.Installed
+                    ? $"发现新版本 v{info.LatestVersion}，可一键下载并静默升级"
+                    : $"发现新版本 v{info.LatestVersion}，可下载便携版压缩包";
+                UpdateActionButton.Content = info.InstallMode == AppInstallMode.Installed
+                    ? "下载并更新"
+                    : "下载便携版";
+            }
+            else
+            {
+                UpdateStatusText.Text = $"发现新版本 v{info.LatestVersion}，当前架构（{info.RuntimeId}）暂无直链资产，请前往发布页下载";
+                UpdateActionButton.Content = "重新检查";
+            }
+
+            UpdateActionButton.IsEnabled = true;
+            if (!string.IsNullOrWhiteSpace(info.Notes))
+            {
+                UpdateNotesText.Text = info.Notes;
+                UpdateNotesContainer.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                UpdateNotesContainer.Visibility = Visibility.Collapsed;
+            }
+
+            return;
+        }
+
+        _pendingUpdate = null;
+        UpdateStatusText.Text = $"已是最新版本（v{info.LatestVersion}）";
+        UpdateActionButton.Content = "检查更新";
+        UpdateActionButton.IsEnabled = true;
+        UpdateNotesContainer.Visibility = Visibility.Collapsed;
+    }
+
+    private async void OnUpdateActionButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (_isDownloadingUpdate)
+        {
+            _updateOperationCts?.Cancel();
+            return;
+        }
+
+        if (_isUpdateBusy)
+        {
+            return;
+        }
+
+        if (_pendingUpdate is { IsUpdateAvailable: true, TargetAsset: not null } updateToInstall)
+        {
+            await DownloadAndApplyUpdateAsync(updateToInstall);
+            return;
+        }
+
+        await CheckForUpdatesInteractiveAsync();
+    }
+
+    private async Task CheckForUpdatesInteractiveAsync()
+    {
+        _isUpdateBusy = true;
+        _updateOperationCts?.Cancel();
+        _updateOperationCts?.Dispose();
+        _updateOperationCts = new CancellationTokenSource();
+        CancellationToken token = _updateOperationCts.Token;
+
+        UpdateActionButton.IsEnabled = false;
+        UpdateActionButton.Content = "检查中...";
+        UpdateProgressBar.IsIndeterminate = true;
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateStatusText.Text = "正在从 GitHub Release 获取最新版本信息...";
+
+        try
+        {
+            AppUpdateInfo info = await _updateService.CheckForUpdatesAsync(token);
+            if (_isClosed)
+            {
+                return;
+            }
+
+            ApplyUpdateInfo(info);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_isClosed)
+            {
+                UpdateStatusText.Text = "已取消检查更新";
+                UpdateActionButton.Content = "检查更新";
+                UpdateActionButton.IsEnabled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_isClosed)
+            {
+                UpdateStatusText.Text = $"检查更新失败：{FormatNetworkError(ex)}（可点击“发布页”手动查看）";
+                UpdateActionButton.Content = "重试检查";
+                UpdateActionButton.IsEnabled = true;
+            }
+        }
+        finally
+        {
+            _isUpdateBusy = false;
+            if (!_isClosed)
+            {
+                UpdateProgressBar.Visibility = Visibility.Collapsed;
+                UpdateProgressBar.IsIndeterminate = false;
+            }
+        }
+    }
+
+    private async Task DownloadAndApplyUpdateAsync(AppUpdateInfo updateInfo)
+    {
+        UpdateAssetInfo asset = updateInfo.TargetAsset!;
+
+        _isUpdateBusy = true;
+        _isDownloadingUpdate = true;
+        _updateOperationCts?.Cancel();
+        _updateOperationCts?.Dispose();
+        _updateOperationCts = new CancellationTokenSource();
+        CancellationToken token = _updateOperationCts.Token;
+
+        UpdateActionButton.IsEnabled = true;
+        UpdateActionButton.Content = "取消";
+        UpdateProgressBar.IsIndeterminate = false;
+        UpdateProgressBar.Value = 0;
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateStatusText.Text = $"正在下载 v{updateInfo.LatestVersion}...";
+
+        Progress<UpdateDownloadProgress> progress = new(report =>
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            if (report.IsVerifying)
+            {
+                UpdateProgressBar.IsIndeterminate = true;
+                UpdateStatusText.Text = "下载完成，正在校验 SHA256...";
+                return;
+            }
+
+            if (report.Percentage is double pct)
+            {
+                UpdateProgressBar.IsIndeterminate = false;
+                UpdateProgressBar.Value = pct;
+                UpdateStatusText.Text = $"正在下载 v{updateInfo.LatestVersion}（{pct:F0}% · {FormatSize(report.BytesReceived)} / {FormatSize(report.TotalBytes!.Value)}）";
+            }
+            else
+            {
+                UpdateProgressBar.IsIndeterminate = true;
+                UpdateStatusText.Text = $"正在下载 v{updateInfo.LatestVersion}（已下载 {FormatSize(report.BytesReceived)}）";
+            }
+        });
+
+        try
+        {
+            string downloadedPath = await _updateService.DownloadAssetAsync(asset, progress, token);
+            if (_isClosed)
+            {
+                return;
+            }
+
+            if (updateInfo.InstallMode == AppInstallMode.Installed)
+            {
+                UpdateStatusText.Text = "校验通过，正在启动安装程序...";
+                _updateService.LaunchInstallerAndExit(downloadedPath, _startupService.IsEnabled(), _requestAppExit);
+            }
+            else
+            {
+                UpdateService.RevealFileInExplorer(downloadedPath);
+                UpdateStatusText.Text = $"便携版已下载并校验通过：{Path.GetFileName(downloadedPath)}，请在打开的文件夹中解压覆盖";
+                UpdateActionButton.Content = "重新下载";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_isClosed)
+            {
+                ApplyUpdateInfo(updateInfo);
+                UpdateStatusText.Text = $"已取消下载 v{updateInfo.LatestVersion}";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_isClosed)
+            {
+                UpdateStatusText.Text = $"更新失败：{FormatNetworkError(ex)}（可点击“发布页”手动下载）";
+                UpdateActionButton.Content = updateInfo.InstallMode == AppInstallMode.Installed
+                    ? "重试更新"
+                    : "重试下载";
+            }
+        }
+        finally
+        {
+            _isDownloadingUpdate = false;
+            _isUpdateBusy = false;
+            if (!_isClosed)
+            {
+                UpdateProgressBar.Visibility = Visibility.Collapsed;
+                UpdateProgressBar.IsIndeterminate = false;
+                UpdateActionButton.IsEnabled = true;
+            }
+        }
+    }
+
+    private void OnOpenReleasePageClick(object sender, RoutedEventArgs e)
+    {
+        string targetUrl = _pendingUpdate?.ReleaseUrl
+            ?? _updateService.LatestCheckResult?.ReleaseUrl
+            ?? UpdateService.ReleasesPageUrl;
+        UpdateService.OpenUrlInBrowser(targetUrl);
+    }
+
+    private static string FormatNetworkError(Exception ex) => ex switch
+    {
+        HttpRequestException httpEx => $"网络请求异常（{httpEx.Message}）",
+        TaskCanceledException => "请求超时，当前网络访问 GitHub 较慢",
+        _ => ex.Message
+    };
+
+    private static string FormatSize(long bytes)
+    {
+        const double mb = 1024 * 1024;
+        if (bytes >= mb)
+        {
+            return $"{bytes / mb:F1} MB";
+        }
+
+        const double kb = 1024;
+        return bytes >= kb ? $"{bytes / kb:F0} KB" : $"{bytes} B";
+    }
+
     private void OnResetButtonClick(object sender, RoutedEventArgs e)
     {
         _settingsService.ResetToDefaults();
@@ -761,7 +1056,11 @@ public sealed partial class SettingsWindow : Window
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
         _isClosed = true;
+        _updateOperationCts?.Cancel();
+        _updateOperationCts?.Dispose();
+        _updateOperationCts = null;
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _updateService.UpdateStateChanged -= OnUpdateStateChanged;
         Closed -= OnWindowClosed;
     }
 }

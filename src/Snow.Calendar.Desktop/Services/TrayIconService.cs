@@ -48,6 +48,8 @@ public sealed class TrayIconService : IDisposable
 
     public Func<(bool Enabled, bool Locked, bool AlwaysOnTop, bool ClickThrough)>? GetDesktopWidgetState { get; set; }
 
+    public Func<bool>? GetHasAvailableUpdate { get; set; }
+
     public TrayIconService()
     {
         _wndProcDelegate = WndProc;
@@ -344,7 +346,10 @@ public sealed class TrayIconService : IDisposable
             NativeMethods.AppendMenuW(hMenu, alwaysOnTopFlag, (UIntPtr)MenuIdToggleWidgetAlwaysOnTop, "挂件始终在最前");
             NativeMethods.AppendMenuW(hMenu, clickThroughFlag, (UIntPtr)MenuIdToggleWidgetClickThrough, "挂件鼠标穿透");
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, string.Empty);
-            NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdSettings, "设置");
+            string settingsMenuLabel = GetHasAvailableUpdate?.Invoke() == true
+                ? "设置（发现新版本）"
+                : "设置";
+            NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdSettings, settingsMenuLabel);
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_SEPARATOR, UIntPtr.Zero, string.Empty);
             NativeMethods.AppendMenuW(hMenu, NativeMethods.MF_STRING, (UIntPtr)MenuIdExit, "退出");
 

@@ -106,7 +106,7 @@ public sealed partial class DesktopWidgetWindow : Window
     private void ConfigureWidgetWindow()
     {
         Title = "Snow.Calendar 桌面挂件";
-        SystemBackdrop = new DesktopAcrylicBackdrop();
+        SystemBackdrop = new AlwaysActiveDesktopAcrylicBackdrop(_hwnd);
         ExtendsContentIntoTitleBar = true;
 
         AppWindow.IsShownInSwitchers = false;

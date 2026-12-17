@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Snow.Calendar.Common.Model;
 using Snow.Calendar.Desktop.Interop;
 using Snow.Calendar.Desktop.Models;
+using Snow.Calendar.Desktop.Services;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -58,13 +59,14 @@ public sealed partial class DayDetailWindow : Window
         DetailSolarDateText.Text = detail.SolarDateTitle;
         DetailRelativeDayText.Text = detail.RelativeDayText;
 
-        DetailHolidayBadge.Visibility = detail.EffectiveDayType == DayType.Holiday
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        DetailWorkBadge.Visibility = detail.EffectiveDayType == DayType.CompensationWork
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        DetailWeekendBadge.Visibility = detail.EffectiveDayType == DayType.Weekend
+        bool showHolidayBadge = detail.EffectiveDayType == DayType.Holiday;
+        bool showWorkBadge = detail.EffectiveDayType == DayType.CompensationWork;
+        bool showWeekendBadge = detail.EffectiveDayType == DayType.Weekend;
+
+        DetailHolidayBadge.Visibility = showHolidayBadge ? Visibility.Visible : Visibility.Collapsed;
+        DetailWorkBadge.Visibility = showWorkBadge ? Visibility.Visible : Visibility.Collapsed;
+        DetailWeekendBadge.Visibility = showWeekendBadge ? Visibility.Visible : Visibility.Collapsed;
+        DetailTypeHeaderPanel.Visibility = showHolidayBadge || showWorkBadge || showWeekendBadge
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -129,7 +131,7 @@ public sealed partial class DayDetailWindow : Window
 
     private void ConfigureWindow(IntPtr ownerHwnd)
     {
-        SystemBackdrop = new DesktopAcrylicBackdrop();
+        SystemBackdrop = new AlwaysActiveDesktopAcrylicBackdrop(_hwnd);
         ExtendsContentIntoTitleBar = true;
 
         AppWindow.IsShownInSwitchers = false;
@@ -174,11 +176,6 @@ public sealed partial class DayDetailWindow : Window
         }
 
         AppWindow.Hide();
-    }
-
-    private void OnDetailCloseButtonClick(object sender, RoutedEventArgs e)
-    {
-        CloseRequested?.Invoke();
     }
 
     private void OnRootGridKeyDown(object sender, KeyRoutedEventArgs e)

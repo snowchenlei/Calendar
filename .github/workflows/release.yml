@@ -122,9 +122,55 @@ jobs:
           $checksumFile = Join-Path $releaseDir "SHA256SUMS.txt"
           Set-Content -Path $checksumFile -Value $hashLines -Encoding ascii
 
+          $repoSlug = "${{ github.repository }}"
+          $tagName = "${{ steps.meta.outputs.tag }}"
+          $releaseUrl = "https://github.com/$repoSlug/releases/tag/$tagName"
+          $publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+
+          $prevTag = (& git describe --tags --abbrev=0 "$tagName^" 2>$null)
+          $noteLines = if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($prevTag)) {
+            & git log "$prevTag..HEAD" --no-merges --pretty=format:"- %s" -n 20 2>$null
+          } else {
+            & git log --no-merges --pretty=format:"- %s" -n 10 2>$null
+          }
+          $notes = if ($noteLines) { ($noteLines -join "`n").Trim() } else { "" }
+
+          $setupInfo = Get-Item -Path $releaseSetupExe
+          $setupHash = (Get-FileHash -Path $releaseSetupExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $portableInfo = Get-Item -Path $portableZip
+          $portableHash = (Get-FileHash -Path $portableZip -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $manifest = [ordered]@{
+            version     = $version
+            tagName     = $tagName
+            publishedAt = $publishedAt
+            releaseUrl  = $releaseUrl
+            notes       = $notes
+            assets      = [ordered]@{
+              $runtime = [ordered]@{
+                installer = [ordered]@{
+                  fileName = $setupInfo.Name
+                  url      = "https://github.com/$repoSlug/releases/download/$tagName/$($setupInfo.Name)"
+                  sha256   = $setupHash
+                  size     = $setupInfo.Length
+                }
+                portable  = [ordered]@{
+                  fileName = $portableInfo.Name
+                  url      = "https://github.com/$repoSlug/releases/download/$tagName/$($portableInfo.Name)"
+                  sha256   = $portableHash
+                  size     = $portableInfo.Length
+                }
+              }
+            }
+          }
+
+          $latestJsonPath = Join-Path $releaseDir "latest.json"
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path $latestJsonPath -Encoding utf8
+
           Write-Host "==> 发布产物清单："
           Get-ChildItem -Path $releaseDir | Format-Table Name, Length -AutoSize
           Get-Content -Path $checksumFile
+          Get-Content -Path $latestJsonPath
 
       - name: Create GitHub Release and upload assets
         uses: softprops/action-gh-release@v2
@@ -139,3 +185,4 @@ jobs:
             artifacts/release/Snow.Calendar-Setup-${{ steps.meta.outputs.version }}-win-x64.exe
             artifacts/release/Snow.Calendar-Portable-${{ steps.meta.outputs.version }}-win-x64.zip
             artifacts/release/SHA256SUMS.txt
+            artifacts/release/latest.json

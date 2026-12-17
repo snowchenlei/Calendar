@@ -118,6 +118,12 @@ public sealed class SettingsService
                 settings.AutoCloseOnFocusLost = autoCloseElement.GetBoolean();
             }
 
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.AutoCheckUpdates), out JsonElement autoCheckUpdatesElement)
+                && autoCheckUpdatesElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.AutoCheckUpdates = autoCheckUpdatesElement.GetBoolean();
+            }
+
             if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.ThemeMode), out JsonElement themeElement)
                 && TryParseEnum(themeElement, out AppThemeMode themeMode))
             {
