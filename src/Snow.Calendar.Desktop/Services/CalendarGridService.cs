@@ -8,7 +8,7 @@ namespace Snow.Calendar.Desktop.Services;
 /// <summary>
 /// 组装支持周起始日、动态行数与周数计算的月历网格数据。
 /// </summary>
-public sealed class CalendarGridService(ICalendarService calendarService)
+public sealed class CalendarGridService(ICalendarService calendarService, CustomHolidayService customHolidayService)
 {
     public const int ColumnsPerWeek = 7;
     public const int MaxRowCount = 6;
@@ -54,6 +54,7 @@ public sealed class CalendarGridService(ICalendarService calendarService)
 
         List<CalendarDate> calendarDates = calendarService.GetCalendarDates(queryDates).ToList();
         List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
+        IReadOnlyList<CustomHolidayRule> customRules = customHolidayService.Current;
         List<CalendarDayCell> cells = new(totalCells);
         int calendarDateIndex = 0;
 
@@ -84,7 +85,7 @@ public sealed class CalendarGridService(ICalendarService calendarService)
             CalendarDay day = calendarDate.CalendarDay;
             CalendarMonth lunarMonth = calendarDate.CalendarMonth;
 
-            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(day, lunarMonth, subtitleItems, settings);
+            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(date, day, lunarMonth, subtitleItems, settings, customRules);
 
             bool isWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
             bool showAdjustments = settings.ShowHolidayAdjustments;
@@ -165,7 +166,7 @@ public sealed class CalendarGridService(ICalendarService calendarService)
         string recommendsText = day.Recommends.Count > 0 ? string.Join(' ', day.Recommends) : "无";
         string avoidsText = day.Avoids.Count > 0 ? string.Join(' ', day.Avoids) : "无";
 
-        List<string> holidays = ResolveDetailHolidays(day, settings);
+        List<string> holidays = ResolveDetailHolidays(targetDate, lunarMonth, day, settings, customHolidayService.Current);
 
         DayOfWeek firstDayOfWeek = settings.ToSystemDayOfWeek();
         int offsetFromWeekStart = ((int)targetDate.DayOfWeek - (int)firstDayOfWeek + ColumnsPerWeek) % ColumnsPerWeek;
@@ -226,7 +227,12 @@ public sealed class CalendarGridService(ICalendarService calendarService)
         return cleaned;
     }
 
-    private static List<string> ResolveDetailHolidays(CalendarDay day, AppSettings settings)
+    private static List<string> ResolveDetailHolidays(
+        DateTime solarDate,
+        CalendarMonth lunarMonth,
+        CalendarDay day,
+        AppSettings settings,
+        IReadOnlyList<CustomHolidayRule> customRules)
     {
         List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
         HashSet<SubtitleKind> enabledKinds = subtitleItems
@@ -236,6 +242,21 @@ public sealed class CalendarGridService(ICalendarService calendarService)
 
         List<string> holidays = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
+
+        if (enabledKinds.Contains(SubtitleKind.CustomHoliday))
+        {
+            foreach (CustomHolidayRule rule in customRules)
+            {
+                if (rule.Matches(solarDate, lunarMonth, day))
+                {
+                    string name = rule.Name.Trim();
+                    if (seen.Add(name))
+                    {
+                        holidays.Add(name);
+                    }
+                }
+            }
+        }
 
         if (enabledKinds.Contains(SubtitleKind.LunarHoliday)
             && !string.IsNullOrWhiteSpace(day.LunarHoliday.Key)
@@ -330,10 +351,12 @@ public sealed class CalendarGridService(ICalendarService calendarService)
     /// 按用户勾选状态与优先级顺序取首个命中的副标题项；若均未启用或无内容则返回空。
     /// </summary>
     private static (string Text, bool IsSpecial) ResolveSubtitle(
+        DateTime solarDate,
         CalendarDay day,
         CalendarMonth lunarMonth,
         IReadOnlyList<SubtitleItemSetting> subtitleItems,
-        AppSettings settings)
+        AppSettings settings,
+        IReadOnlyList<CustomHolidayRule> customRules)
     {
         foreach (SubtitleItemSetting item in subtitleItems)
         {
@@ -344,6 +367,16 @@ public sealed class CalendarGridService(ICalendarService calendarService)
 
             switch (item.Kind)
             {
+                case SubtitleKind.CustomHoliday:
+                    foreach (CustomHolidayRule rule in customRules)
+                    {
+                        if (rule.Matches(solarDate, lunarMonth, day))
+                        {
+                            return (rule.Name.Trim(), true);
+                        }
+                    }
+                    break;
+
                 case SubtitleKind.SolarTerm:
                     if (!string.IsNullOrWhiteSpace(day.SolarTerm))
                     {

@@ -35,7 +35,8 @@ public enum SubtitleKind
     LunarHoliday,
     SolarHoliday,
     WeekHoliday,
-    LunarDate
+    LunarDate,
+    CustomHoliday
 }
 
 /// <summary>
@@ -66,6 +67,7 @@ public sealed class AppSettings
 {
     public static readonly SubtitleKind[] DefaultSubtitleOrder =
     [
+        SubtitleKind.CustomHoliday,
         SubtitleKind.SolarTerm,
         SubtitleKind.LunarHoliday,
         SubtitleKind.SolarHoliday,
@@ -86,6 +88,8 @@ public sealed class AppSettings
     public bool AutoCloseOnFocusLost { get; set; } = true;
 
     public bool AutoCheckUpdates { get; set; } = true;
+
+    public bool AutoSyncHolidays { get; set; } = true;
 
     public bool IsDayDetailExpanded { get; set; } = true;
 
@@ -145,11 +149,21 @@ public sealed class AppSettings
         {
             if (seen.Add(defaultKind))
             {
-                normalized.Add(new SubtitleItemSetting
+                SubtitleItemSetting missingItem = new()
                 {
                     Kind = defaultKind,
                     Enabled = true
-                });
+                };
+
+                // 升级旧配置时，将新增的「自定义节日」默认插入最高优先级，避免被农历日期完全遮挡。
+                if (defaultKind == SubtitleKind.CustomHoliday)
+                {
+                    normalized.Insert(0, missingItem);
+                }
+                else
+                {
+                    normalized.Add(missingItem);
+                }
             }
         }
 
@@ -213,6 +227,7 @@ public sealed class AppSettings
         WeekendRestBadgeMode = WeekendRestBadgeMode,
         AutoCloseOnFocusLost = AutoCloseOnFocusLost,
         AutoCheckUpdates = AutoCheckUpdates,
+        AutoSyncHolidays = AutoSyncHolidays,
         IsDayDetailExpanded = IsDayDetailExpanded,
         ThemeMode = ThemeMode,
         DesktopWidgetEnabled = DesktopWidgetEnabled,
@@ -236,6 +251,7 @@ public sealed class AppSettings
             || WeekendRestBadgeMode != other.WeekendRestBadgeMode
             || AutoCloseOnFocusLost != other.AutoCloseOnFocusLost
             || AutoCheckUpdates != other.AutoCheckUpdates
+            || AutoSyncHolidays != other.AutoSyncHolidays
             || IsDayDetailExpanded != other.IsDayDetailExpanded
             || ThemeMode != other.ThemeMode
             || DesktopWidgetEnabled != other.DesktopWidgetEnabled

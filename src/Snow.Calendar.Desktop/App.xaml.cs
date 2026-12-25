@@ -8,10 +8,13 @@ namespace Snow.Calendar.Desktop;
 public partial class App : Application
 {
     private SettingsService? _settingsService;
+    private CustomHolidayService? _customHolidayService;
     private StartupService? _startupService;
     private UpdateService? _updateService;
+    private HolidaySyncService? _holidaySyncService;
     private CancellationTokenSource? _startupUpdateCts;
-    private Resource? _resource;
+    private CancellationTokenSource? _startupHolidaySyncCts;
+    private OfflineResource? _resource;
     private MainWindow? _mainWindow;
     private DesktopWidgetWindow? _desktopWidgetWindow;
     private SettingsWindow? _settingsWindow;
@@ -25,23 +28,25 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _settingsService = new SettingsService();
+        _customHolidayService = new CustomHolidayService();
         _startupService = new StartupService();
         _startupService.SyncExecutablePathIfEnabled();
         UpdateService.CleanupDownloadedUpdates();
         _updateService = new UpdateService();
 
-        Resource resource = new OfflineResource();
+        OfflineResource resource = new(_updateService.CurrentVersion);
         _resource = resource;
+        _holidaySyncService = new HolidaySyncService(resource, _updateService.CurrentVersion);
         IDayHelper dayHelper = new DayHelper();
         IHolidayHelper holidayHelper = new HolidayHelper(resource, dayHelper);
         Constellation constellation = new Constellation();
         ICalendarService calendarService = new CalendarService(holidayHelper, constellation);
-        CalendarGridService gridService = new CalendarGridService(calendarService);
+        CalendarGridService gridService = new CalendarGridService(calendarService, _customHolidayService);
 
-        _mainWindow = new MainWindow(gridService, _settingsService);
+        _mainWindow = new MainWindow(gridService, _settingsService, _customHolidayService, resource);
         _mainWindow.SettingsRequested += OpenSettingsWindow;
 
-        _desktopWidgetWindow = new DesktopWidgetWindow(gridService, _settingsService);
+        _desktopWidgetWindow = new DesktopWidgetWindow(gridService, _settingsService, _customHolidayService, resource);
 
         _trayIconService = new TrayIconService();
         _trayIconService.GetDesktopWidgetState = () =>
@@ -74,6 +79,38 @@ public partial class App : Application
         {
             ScheduleStartupUpdateCheck();
         }
+
+        if (_settingsService.Current.AutoSyncHolidays)
+        {
+            ScheduleStartupHolidaySync();
+        }
+    }
+
+    private void ScheduleStartupHolidaySync()
+    {
+        HolidaySyncService? syncService = _holidaySyncService;
+        if (syncService is null)
+        {
+            return;
+        }
+
+        _startupHolidaySyncCts?.Cancel();
+        _startupHolidaySyncCts?.Dispose();
+        _startupHolidaySyncCts = new CancellationTokenSource();
+        CancellationToken token = _startupHolidaySyncCts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
+                await syncService.SyncAsync(token).ConfigureAwait(false);
+            }
+            catch
+            {
+                // 启动后台同步节日数据失败时静默忽略，继续使用本地配置。
+            }
+        }, token);
     }
 
     private void ScheduleStartupUpdateCheck()
@@ -105,7 +142,7 @@ public partial class App : Application
 
     private void OpenSettingsWindow()
     {
-        if (_settingsService is null || _startupService is null || _updateService is null || _resource is null)
+        if (_settingsService is null || _customHolidayService is null || _startupService is null || _updateService is null || _holidaySyncService is null || _resource is null)
         {
             return;
         }
@@ -116,7 +153,7 @@ public partial class App : Application
             return;
         }
 
-        SettingsWindow window = new(_settingsService, _startupService, _updateService, _resource, ExitApplication);
+        SettingsWindow window = new(_settingsService, _customHolidayService, _startupService, _updateService, _holidaySyncService, _resource, ExitApplication);
         window.Closed += OnSettingsWindowClosed;
         _settingsWindow = window;
         window.BringToFront();
@@ -140,6 +177,13 @@ public partial class App : Application
         _startupUpdateCts?.Cancel();
         _startupUpdateCts?.Dispose();
         _startupUpdateCts = null;
+
+        _startupHolidaySyncCts?.Cancel();
+        _startupHolidaySyncCts?.Dispose();
+        _startupHolidaySyncCts = null;
+
+        _holidaySyncService?.Dispose();
+        _holidaySyncService = null;
 
         _updateService?.Dispose();
         _updateService = null;

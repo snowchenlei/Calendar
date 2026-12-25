@@ -47,6 +47,8 @@ public sealed partial class MainWindow : Window
 
     private readonly CalendarGridService _gridService;
     private readonly SettingsService _settingsService;
+    private readonly CustomHolidayService _customHolidayService;
+    private readonly OfflineResource _resource;
     private readonly IntPtr _hwnd;
     private readonly DayDetailWindow _detailWindow;
     private readonly DispatcherQueueTimer _midnightTimer;
@@ -87,10 +89,16 @@ public sealed partial class MainWindow : Window
 
     public event Action? SettingsRequested;
 
-    public MainWindow(CalendarGridService gridService, SettingsService settingsService)
+    public MainWindow(
+        CalendarGridService gridService,
+        SettingsService settingsService,
+        CustomHolidayService customHolidayService,
+        OfflineResource resource)
     {
         _gridService = gridService;
         _settingsService = settingsService;
+        _customHolidayService = customHolidayService;
+        _resource = resource;
         _settings = _settingsService.Current;
         InitializeComponent();
 
@@ -114,6 +122,8 @@ public sealed partial class MainWindow : Window
         UpdateViewModeUI();
 
         _settingsService.SettingsChanged += OnSettingsChanged;
+        _customHolidayService.RulesChanged += OnHolidaysUpdated;
+        _resource.HolidaysUpdated += OnHolidaysUpdated;
 
         _midnightTimer = DispatcherQueue.CreateTimer();
         _midnightTimer.IsRepeating = false;
@@ -227,6 +237,8 @@ public sealed partial class MainWindow : Window
         _isExiting = true;
         CancelFadeAnimation();
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _customHolidayService.RulesChanged -= OnHolidaysUpdated;
+        _resource.HolidaysUpdated -= OnHolidaysUpdated;
         _detailWindow.CloseRequested -= OnDetailWindowCloseRequested;
         _detailWindow.Deactivated -= OnDetailWindowDeactivated;
         _detailWindow.ForceClose();
@@ -335,6 +347,23 @@ public sealed partial class MainWindow : Window
         TimeSpan maxSlice = TimeSpan.FromSeconds(30);
         _midnightTimer.Interval = untilMidnight <= maxSlice ? untilMidnight : maxSlice;
         _midnightTimer.Start();
+    }
+
+    private void OnHolidaysUpdated()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isExiting)
+            {
+                return;
+            }
+
+            RefreshCalendarGrid();
+            if (_isDetailOpen && _detailDate.HasValue)
+            {
+                RenderDayDetail(_detailDate.Value);
+            }
+        });
     }
 
     private void OnSettingsChanged(AppSettings updatedSettings)

@@ -31,6 +31,8 @@ public sealed partial class DesktopWidgetWindow : Window
 
     private readonly CalendarGridService _gridService;
     private readonly SettingsService _settingsService;
+    private readonly CustomHolidayService _customHolidayService;
+    private readonly OfflineResource _resource;
     private readonly IntPtr _hwnd;
     private readonly DispatcherQueueTimer _midnightTimer;
     private readonly NativeMethods.SubclassProcDelegate _subclassProc;
@@ -52,10 +54,16 @@ public sealed partial class DesktopWidgetWindow : Window
     private PointInt32 _dragStartWindowPos;
     private bool _isExiting;
 
-    public DesktopWidgetWindow(CalendarGridService gridService, SettingsService settingsService)
+    public DesktopWidgetWindow(
+        CalendarGridService gridService,
+        SettingsService settingsService,
+        CustomHolidayService customHolidayService,
+        OfflineResource resource)
     {
         _gridService = gridService;
         _settingsService = settingsService;
+        _customHolidayService = customHolidayService;
+        _resource = resource;
         _settings = _settingsService.Current;
         _subclassProc = SubclassWndProc;
 
@@ -75,6 +83,8 @@ public sealed partial class DesktopWidgetWindow : Window
         SyncVisibilityAndPlacement(repositionFromSettings: true);
 
         _settingsService.SettingsChanged += OnSettingsChanged;
+        _customHolidayService.RulesChanged += OnHolidaysUpdated;
+        _resource.HolidaysUpdated += OnHolidaysUpdated;
 
         _midnightTimer = DispatcherQueue.CreateTimer();
         _midnightTimer.IsRepeating = false;
@@ -92,6 +102,8 @@ public sealed partial class DesktopWidgetWindow : Window
     {
         _isExiting = true;
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _customHolidayService.RulesChanged -= OnHolidaysUpdated;
+        _resource.HolidaysUpdated -= OnHolidaysUpdated;
         _midnightTimer.Stop();
 
         if (_isSubclassInstalled)
@@ -454,6 +466,19 @@ public sealed partial class DesktopWidgetWindow : Window
             {
                 SyncVisibilityAndPlacement(repositionFromSettings: true);
             }
+        });
+    }
+
+    private void OnHolidaysUpdated()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isExiting)
+            {
+                return;
+            }
+
+            RefreshCalendarGrid();
         });
     }
 

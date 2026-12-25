@@ -124,6 +124,12 @@ public sealed class SettingsService
                 settings.AutoCheckUpdates = autoCheckUpdatesElement.GetBoolean();
             }
 
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.AutoSyncHolidays), out JsonElement autoSyncHolidaysElement)
+                && autoSyncHolidaysElement.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                settings.AutoSyncHolidays = autoSyncHolidaysElement.GetBoolean();
+            }
+
             if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.ThemeMode), out JsonElement themeElement)
                 && TryParseEnum(themeElement, out AppThemeMode themeMode))
             {

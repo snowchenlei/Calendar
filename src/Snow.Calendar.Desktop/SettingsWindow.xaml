@@ -415,6 +415,109 @@
                                     Toggled="OnAutoCheckUpdatesToggled" />
                             </Grid>
                         </Border>
+
+                        <!-- 节日调休数据同步 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <FontIcon
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                        FontSize="18"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Glyph="&#xE787;" />
+
+                                    <StackPanel
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                        <TextBlock
+                                            FontSize="14"
+                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                            Text="节日调休数据" />
+                                        <TextBlock
+                                            x:Name="HolidaySyncStatusText"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="从 GitHub 同步最新 holiday.json 与 workday.json"
+                                            TextWrapping="WrapWholeWords" />
+                                    </StackPanel>
+
+                                    <Button
+                                        x:Name="HolidaySyncButton"
+                                        Grid.Column="2"
+                                        VerticalAlignment="Center"
+                                        Click="OnHolidaySyncButtonClick"
+                                        Content="立即同步" />
+                                </Grid>
+
+                                <ProgressBar
+                                    x:Name="HolidaySyncProgressBar"
+                                    IsIndeterminate="True"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 启动时自动同步节日数据 -->
+                        <Border
+                            Padding="16,13"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <FontIcon
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    FontSize="18"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE896;" />
+
+                                <StackPanel
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Spacing="2">
+                                    <TextBlock
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="启动时自动同步节日数据" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="启动后在后台静默同步最新调休安排，无网络时自动跳过"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+
+                                <ToggleSwitch
+                                    x:Name="AutoSyncHolidaysToggle"
+                                    Grid.Column="2"
+                                    MinWidth="0"
+                                    Padding="0"
+                                    VerticalAlignment="Center"
+                                    OffContent="关"
+                                    OnContent="开"
+                                    Toggled="OnAutoSyncHolidaysToggled" />
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
@@ -1361,6 +1464,158 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
+
+                    <!-- 自定义节日规则管理 -->
+                    <StackPanel Margin="0,8,0,4" Spacing="8">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Spacing="3">
+                                <TextBlock
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="自定义节日" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="仅保存在本地（custom-holidays.json），不影响他人；支持按公历或农历每年重复。"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+
+                            <Button
+                                x:Name="AddCustomHolidayButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Click="OnAddCustomHolidayClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon
+                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                        FontSize="12"
+                                        Glyph="&#xE710;" />
+                                    <TextBlock Text="添加规则" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Border
+                            x:Name="CustomHolidayEmptyState"
+                            Padding="16,14"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                FontSize="12.5"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="暂未添加自定义节日规则，点击右上角「添加规则」创建。" />
+                        </Border>
+
+                        <ItemsRepeater x:Name="CustomHolidayListRepeater">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Spacing="6" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="models:CustomHolidayRuleRow">
+                                    <Border
+                                        Padding="12,10"
+                                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8">
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <CheckBox
+                                                Grid.Column="0"
+                                                Width="24"
+                                                MinWidth="0"
+                                                Padding="0"
+                                                VerticalAlignment="Center"
+                                                AutomationProperties.Name="{x:Bind Name}"
+                                                Click="OnCustomHolidayCheckBoxClick"
+                                                IsChecked="{x:Bind IsChecked, Mode=OneWay}"
+                                                Tag="{x:Bind}" />
+
+                                            <StackPanel
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
+                                                Spacing="2">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock
+                                                        VerticalAlignment="Center"
+                                                        FontSize="13.5"
+                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                        Text="{x:Bind Name}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                    <Border
+                                                        Padding="6,1"
+                                                        VerticalAlignment="Center"
+                                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                        CornerRadius="4">
+                                                        <TextBlock
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            Text="{x:Bind CalendarTypeLabel}" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock
+                                                    FontSize="12"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="{x:Bind DateHint}" />
+                                            </StackPanel>
+
+                                            <StackPanel
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Orientation="Horizontal"
+                                                Spacing="2">
+                                                <Button
+                                                    Width="30"
+                                                    Height="30"
+                                                    Padding="0"
+                                                    AutomationProperties.Name="编辑规则"
+                                                    Click="OnEditCustomHolidayClick"
+                                                    CornerRadius="6"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="编辑规则">
+                                                    <FontIcon
+                                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                                        FontSize="12"
+                                                        Glyph="&#xE70F;" />
+                                                </Button>
+                                                <Button
+                                                    Width="30"
+                                                    Height="30"
+                                                    Padding="0"
+                                                    AutomationProperties.Name="删除规则"
+                                                    Click="OnDeleteCustomHolidayClick"
+                                                    CornerRadius="6"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="删除规则">
+                                                    <FontIcon
+                                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                                        FontSize="12"
+                                                        Glyph="&#xE74D;" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

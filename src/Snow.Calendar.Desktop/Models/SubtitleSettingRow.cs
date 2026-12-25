@@ -16,6 +16,7 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
     private bool _canMoveDown;
     private bool _isExpanded;
     private string _searchText = string.Empty;
+    private string? _customDescriptionOverride;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -52,9 +53,9 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
 
     public int EnabledHolidayCount => AllHolidayOptions.Count(item => item.IsEnabled);
 
-    public string DescriptionText => HasHolidayOptions
+    public string DescriptionText => _customDescriptionOverride ?? (HasHolidayOptions
         ? $"{Description}（已选 {EnabledHolidayCount}/{AllHolidayOptions.Count}）"
-        : Description;
+        : Description);
 
     public string HolidaySummaryText => $"已启用 {EnabledHolidayCount} / {AllHolidayOptions.Count} 项";
 
@@ -179,6 +180,14 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
         OnPropertyChanged(nameof(HolidaySummaryText));
     }
 
+    public void UpdateCustomRuleSummary(int enabledCount, int totalCount)
+    {
+        _customDescriptionOverride = totalCount > 0
+            ? $"{Description}（已启用 {enabledCount}/{totalCount}）"
+            : $"{Description}（暂无规则）";
+        OnPropertyChanged(nameof(DescriptionText));
+    }
+
     private void ApplyHolidayFilter()
     {
         string keyword = _searchText.Trim();
@@ -197,6 +206,7 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
 
     private static (string Title, string Description) GetMetadata(SubtitleKind kind) => kind switch
     {
+        SubtitleKind.CustomHoliday => ("自定义节日", "用户本地添加的公历或农历规则"),
         SubtitleKind.SolarTerm => ("二十四节气", "立春、清明、冬至等节气"),
         SubtitleKind.LunarHoliday => ("农历节日", "春节、元宵节、端午节、中秋节等"),
         SubtitleKind.SolarHoliday => ("公历节日", "元旦、劳动节、国庆节及纪念日"),

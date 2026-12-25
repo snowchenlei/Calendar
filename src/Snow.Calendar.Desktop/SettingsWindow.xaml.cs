@@ -36,43 +36,57 @@ public sealed partial class SettingsWindow : Window
     ];
 
     private readonly SettingsService _settingsService;
+    private readonly CustomHolidayService _customHolidayService;
     private readonly StartupService _startupService;
     private readonly UpdateService _updateService;
-    private readonly Resource _resource;
+    private readonly HolidaySyncService _holidaySyncService;
+    private readonly OfflineResource _resource;
     private readonly Action _requestAppExit;
     private readonly IntPtr _hwnd;
     private readonly ObservableCollection<SubtitleSettingRow> _subtitleRows = [];
+    private readonly ObservableCollection<CustomHolidayRuleRow> _customHolidayRows = [];
     private HashSet<SubtitleKind>? _preSearchExpandedKinds;
     private CancellationTokenSource? _updateOperationCts;
+    private CancellationTokenSource? _holidaySyncCts;
     private AppUpdateInfo? _pendingUpdate;
     private bool _isUpdateBusy;
     private bool _isDownloadingUpdate;
+    private bool _isHolidaySyncBusy;
     private bool _isSyncingUi = true;
     private bool _isClosed;
 
     public SettingsWindow(
         SettingsService settingsService,
+        CustomHolidayService customHolidayService,
         StartupService startupService,
         UpdateService updateService,
-        Resource resource,
+        HolidaySyncService holidaySyncService,
+        OfflineResource resource,
         Action requestAppExit)
     {
         _settingsService = settingsService;
+        _customHolidayService = customHolidayService;
         _startupService = startupService;
         _updateService = updateService;
+        _holidaySyncService = holidaySyncService;
         _resource = resource;
         _requestAppExit = requestAppExit;
         InitializeComponent();
 
         SubtitleListView.ItemsSource = _subtitleRows;
+        CustomHolidayListRepeater.ItemsSource = _customHolidayRows;
 
         _hwnd = WindowNative.GetWindowHandle(this);
         ConfigureWindow();
         InitializeUpdateSection();
+        InitializeHolidaySyncSection();
+        SyncCustomHolidayRows();
         SyncUiFromSettings(_settingsService.Current);
 
         _settingsService.SettingsChanged += OnSettingsChanged;
+        _customHolidayService.RulesChanged += OnCustomHolidayRulesChanged;
         _updateService.UpdateStateChanged += OnUpdateStateChanged;
+        _holidaySyncService.SyncStateChanged += OnHolidaySyncStateChanged;
         Closed += OnWindowClosed;
     }
 
@@ -185,6 +199,7 @@ public sealed partial class SettingsWindow : Window
             ThemeModeComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeModeOptions, settings.ThemeMode));
             LaunchAtStartupToggle.IsOn = _startupService.IsEnabled();
             AutoCheckUpdatesToggle.IsOn = settings.AutoCheckUpdates;
+            AutoSyncHolidaysToggle.IsOn = settings.AutoSyncHolidays;
 
             SyncSubtitleRows(settings);
 
@@ -227,6 +242,7 @@ public sealed partial class SettingsWindow : Window
                 row.NotifyHolidaySelectionChanged();
             }
 
+            UpdateCustomHolidaySummaryInSubtitleRows();
             return;
         }
 
@@ -243,6 +259,7 @@ public sealed partial class SettingsWindow : Window
                 holidayOptions));
         }
 
+        UpdateCustomHolidaySummaryInSubtitleRows();
         UpdateGlobalHolidaySearchResults();
     }
 
@@ -780,6 +797,132 @@ public sealed partial class SettingsWindow : Window
         _settingsService.Update(s => s.AutoCheckUpdates = isOn);
     }
 
+    private void OnAutoSyncHolidaysToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi)
+        {
+            return;
+        }
+
+        bool isOn = AutoSyncHolidaysToggle.IsOn;
+        _settingsService.Update(s => s.AutoSyncHolidays = isOn);
+    }
+
+    private void InitializeHolidaySyncSection()
+    {
+        if (_holidaySyncService.LastResult is { } cachedResult)
+        {
+            ApplyHolidaySyncResult(cachedResult);
+            return;
+        }
+
+        HolidaySyncStatusText.Text = FormatIdleHolidaySyncStatus();
+    }
+
+    private void OnHolidaySyncStateChanged(HolidaySyncResult result)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosed || _isHolidaySyncBusy)
+            {
+                return;
+            }
+
+            ApplyHolidaySyncResult(result);
+        });
+    }
+
+    private void ApplyHolidaySyncResult(HolidaySyncResult result)
+    {
+        string rangeText = FormatYearRange(result.MinYear, result.MaxYear);
+        string checkedText = result.CheckedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+
+        HolidaySyncStatusText.Text = result.Status == HolidaySyncStatus.Updated
+            ? $"已更新至最新配置（{rangeText}，同步于 {checkedText}）"
+            : $"已是最新配置（{rangeText}，检查于 {checkedText}）";
+        HolidaySyncButton.Content = "立即同步";
+        HolidaySyncButton.IsEnabled = true;
+    }
+
+    private string FormatIdleHolidaySyncStatus()
+    {
+        (int? minYear, int? maxYear) = _resource.GetHolidayYearRange();
+        string rangeText = FormatYearRange(minYear, maxYear);
+
+        if (_holidaySyncService.LastCheckedUtc is { } lastChecked)
+        {
+            string checkedText = lastChecked.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+            return $"当前覆盖 {rangeText}（上次检查：{checkedText}）";
+        }
+
+        return $"当前覆盖 {rangeText}（尚未从远程同步）";
+    }
+
+    private static string FormatYearRange(int? minYear, int? maxYear) =>
+        minYear.HasValue && maxYear.HasValue
+            ? $"{minYear.Value}–{maxYear.Value} 年"
+            : "暂无年份数据";
+
+    private async void OnHolidaySyncButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (_isHolidaySyncBusy)
+        {
+            return;
+        }
+
+        _isHolidaySyncBusy = true;
+        _holidaySyncCts?.Cancel();
+        _holidaySyncCts?.Dispose();
+        _holidaySyncCts = new CancellationTokenSource();
+        CancellationToken token = _holidaySyncCts.Token;
+
+        HolidaySyncButton.IsEnabled = false;
+        HolidaySyncButton.Content = "同步中...";
+        HolidaySyncProgressBar.Visibility = Visibility.Visible;
+        HolidaySyncStatusText.Text = "正在从 GitHub 同步 holiday.json 与 workday.json...";
+
+        try
+        {
+            HolidaySyncResult result = await _holidaySyncService.SyncAsync(token);
+            if (_isClosed)
+            {
+                return;
+            }
+
+            ApplyHolidaySyncResult(result);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_isClosed)
+            {
+                HolidaySyncStatusText.Text = FormatIdleHolidaySyncStatus();
+                HolidaySyncButton.Content = "立即同步";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_isClosed)
+            {
+                HolidaySyncStatusText.Text = $"同步失败：{FormatNetworkError(ex)}（已保留当前本地配置）";
+                HolidaySyncButton.Content = "重试同步";
+            }
+        }
+        finally
+        {
+            _isHolidaySyncBusy = false;
+            if (!_isClosed)
+            {
+                HolidaySyncProgressBar.Visibility = Visibility.Collapsed;
+                HolidaySyncButton.IsEnabled = true;
+            }
+        }
+    }
+
     private void InitializeUpdateSection()
     {
         string modeLabel = _updateService.InstallMode == AppInstallMode.Installed ? "安装版" : "便携版";
@@ -1053,14 +1196,341 @@ public sealed partial class SettingsWindow : Window
         _settingsService.ResetToDefaults();
     }
 
+    private void OnCustomHolidayRulesChanged()
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            SyncCustomHolidayRows();
+        });
+    }
+
+    private void SyncCustomHolidayRows()
+    {
+        IReadOnlyList<CustomHolidayRule> rules = _customHolidayService.Current;
+        _customHolidayRows.Clear();
+        foreach (CustomHolidayRule rule in rules)
+        {
+            _customHolidayRows.Add(new CustomHolidayRuleRow(rule));
+        }
+
+        bool hasRules = _customHolidayRows.Count > 0;
+        CustomHolidayEmptyState.Visibility = hasRules ? Visibility.Collapsed : Visibility.Visible;
+        CustomHolidayListRepeater.Visibility = hasRules ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCustomHolidaySummaryInSubtitleRows();
+    }
+
+    private void UpdateCustomHolidaySummaryInSubtitleRows()
+    {
+        SubtitleSettingRow? customRow = _subtitleRows.FirstOrDefault(r => r.Kind == SubtitleKind.CustomHoliday);
+        if (customRow is null)
+        {
+            return;
+        }
+
+        int enabledCount = _customHolidayRows.Count(r => r.IsEnabled);
+        customRow.UpdateCustomRuleSummary(enabledCount, _customHolidayRows.Count);
+    }
+
+    private async void OnAddCustomHolidayClick(object sender, RoutedEventArgs e)
+    {
+        await ShowCustomHolidayDialogAsync(existingRule: null);
+    }
+
+    private async void OnEditCustomHolidayClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: CustomHolidayRuleRow row })
+        {
+            return;
+        }
+
+        await ShowCustomHolidayDialogAsync(existingRule: row.Rule);
+    }
+
+    private void OnCustomHolidayCheckBoxClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not CheckBox { Tag: CustomHolidayRuleRow row } checkBox)
+        {
+            return;
+        }
+
+        bool isEnabled = checkBox.IsChecked == true;
+        row.IsEnabled = isEnabled;
+        UpdateCustomHolidaySummaryInSubtitleRows();
+        _customHolidayService.SetEnabled(row.Id, isEnabled);
+    }
+
+    private async void OnDeleteCustomHolidayClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: CustomHolidayRuleRow row } || RootGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        ContentDialog confirmDialog = new()
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme,
+            Title = "删除自定义节日",
+            Content = $"确定删除“{row.Name}”（{row.DateHint}）吗？",
+            PrimaryButtonText = "删除",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Close
+        };
+
+        ContentDialogResult result = await confirmDialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            _customHolidayService.Delete(row.Id);
+        }
+    }
+
+    private async Task ShowCustomHolidayDialogAsync(CustomHolidayRule? existingRule)
+    {
+        if (RootGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        bool isEdit = existingRule is not null;
+        CustomHolidayCalendarType initialType = existingRule?.CalendarType ?? CustomHolidayCalendarType.Solar;
+        int initialMonth = existingRule?.Month ?? 1;
+        int initialDay = existingRule?.Day ?? 1;
+
+        TextBox nameBox = new()
+        {
+            Header = "名称",
+            PlaceholderText = "例如：结婚纪念日、生日",
+            MaxLength = 20,
+            Text = existingRule?.Name ?? string.Empty
+        };
+
+        ComboBox calendarTypeBox = new()
+        {
+            Header = "历法",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = new[] { "公历", "农历" },
+            SelectedIndex = initialType == CustomHolidayCalendarType.Lunar ? 1 : 0
+        };
+
+        ComboBox monthBox = new()
+        {
+            Header = "月份",
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+
+        ComboBox dayBox = new()
+        {
+            Header = "日期",
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+
+        CheckBox includeLeapMonthCheckBox = new()
+        {
+            Content = "农历闰月也显示",
+            IsChecked = existingRule?.IncludeLeapMonth ?? false,
+            Visibility = initialType == CustomHolidayCalendarType.Lunar ? Visibility.Visible : Visibility.Collapsed
+        };
+
+        TextBlock errorText = new()
+        {
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Microsoft.UI.Colors.IndianRed),
+            Visibility = Visibility.Collapsed
+        };
+
+        bool isUpdatingPickers = false;
+
+        CustomHolidayCalendarType GetSelectedCalendarType() =>
+            calendarTypeBox.SelectedIndex == 1
+                ? CustomHolidayCalendarType.Lunar
+                : CustomHolidayCalendarType.Solar;
+
+        void PopulateMonthAndDayOptions(int targetMonth, int targetDay)
+        {
+            isUpdatingPickers = true;
+            try
+            {
+                CustomHolidayCalendarType type = GetSelectedCalendarType();
+                List<string> monthItems = new(12);
+                for (int m = 1; m <= 12; m++)
+                {
+                    monthItems.Add(type == CustomHolidayCalendarType.Lunar
+                        ? CustomHolidayRule.GetLunarMonthName(m)
+                        : $"{m}月");
+                }
+
+                monthBox.ItemsSource = monthItems;
+                int clampedMonth = Math.Clamp(targetMonth, 1, 12);
+                monthBox.SelectedIndex = clampedMonth - 1;
+
+                PopulateDayOptions(type, clampedMonth, targetDay);
+                includeLeapMonthCheckBox.Visibility = type == CustomHolidayCalendarType.Lunar
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            finally
+            {
+                isUpdatingPickers = false;
+            }
+        }
+
+        void PopulateDayOptions(CustomHolidayCalendarType type, int month, int targetDay)
+        {
+            int maxDay = type == CustomHolidayCalendarType.Lunar
+                ? 30
+                : DateTime.DaysInMonth(2024, Math.Clamp(month, 1, 12));
+
+            List<string> dayItems = new(maxDay);
+            for (int d = 1; d <= maxDay; d++)
+            {
+                dayItems.Add(type == CustomHolidayCalendarType.Lunar
+                    ? CustomHolidayRule.GetLunarDayName(d)
+                    : $"{d}日");
+            }
+
+            dayBox.ItemsSource = dayItems;
+            int clampedDay = Math.Clamp(targetDay, 1, maxDay);
+            dayBox.SelectedIndex = clampedDay - 1;
+        }
+
+        PopulateMonthAndDayOptions(initialMonth, initialDay);
+
+        calendarTypeBox.SelectionChanged += (_, _) =>
+        {
+            if (isUpdatingPickers)
+            {
+                return;
+            }
+
+            int currentMonth = Math.Clamp(monthBox.SelectedIndex + 1, 1, 12);
+            int currentDay = Math.Max(1, dayBox.SelectedIndex + 1);
+            PopulateMonthAndDayOptions(currentMonth, currentDay);
+        };
+
+        monthBox.SelectionChanged += (_, _) =>
+        {
+            if (isUpdatingPickers)
+            {
+                return;
+            }
+
+            CustomHolidayCalendarType type = GetSelectedCalendarType();
+            if (type != CustomHolidayCalendarType.Solar)
+            {
+                return;
+            }
+
+            isUpdatingPickers = true;
+            try
+            {
+                int selectedMonth = Math.Clamp(monthBox.SelectedIndex + 1, 1, 12);
+                int currentDay = Math.Max(1, dayBox.SelectedIndex + 1);
+                PopulateDayOptions(type, selectedMonth, currentDay);
+            }
+            finally
+            {
+                isUpdatingPickers = false;
+            }
+        };
+
+        Grid dateRow = new() { ColumnSpacing = 12 };
+        dateRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        dateRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(monthBox, 0);
+        Grid.SetColumn(dayBox, 1);
+        dateRow.Children.Add(monthBox);
+        dateRow.Children.Add(dayBox);
+
+        StackPanel panel = new() { Spacing = 12, MinWidth = 320 };
+        panel.Children.Add(nameBox);
+        panel.Children.Add(calendarTypeBox);
+        panel.Children.Add(dateRow);
+        panel.Children.Add(includeLeapMonthCheckBox);
+        panel.Children.Add(errorText);
+
+        ContentDialog dialog = new()
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme,
+            Title = isEdit ? "编辑自定义节日" : "添加自定义节日",
+            Content = panel,
+            PrimaryButtonText = isEdit ? "保存" : "添加",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        CustomHolidayRule? resultRule = null;
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            string trimmedName = nameBox.Text.Trim();
+            if (string.IsNullOrEmpty(trimmedName))
+            {
+                errorText.Text = "请输入节日名称";
+                errorText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+
+            CustomHolidayCalendarType type = GetSelectedCalendarType();
+            int month = Math.Clamp(monthBox.SelectedIndex + 1, 1, 12);
+            int day = Math.Max(1, dayBox.SelectedIndex + 1);
+            if (!CustomHolidayRule.IsValidDate(type, month, day))
+            {
+                errorText.Text = "请选择有效的月份和日期";
+                errorText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+
+            resultRule = new CustomHolidayRule
+            {
+                Id = existingRule?.Id ?? Guid.NewGuid().ToString("N"),
+                Name = trimmedName,
+                CalendarType = type,
+                Month = month,
+                Day = day,
+                Enabled = existingRule?.Enabled ?? true,
+                IncludeLeapMonth = type == CustomHolidayCalendarType.Lunar && includeLeapMonthCheckBox.IsChecked == true
+            };
+        };
+
+        ContentDialogResult dialogResult = await dialog.ShowAsync();
+        if (dialogResult == ContentDialogResult.Primary && resultRule is not null)
+        {
+            if (isEdit)
+            {
+                _customHolidayService.Update(resultRule);
+            }
+            else
+            {
+                _customHolidayService.Add(resultRule);
+            }
+        }
+    }
+
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
         _isClosed = true;
         _updateOperationCts?.Cancel();
         _updateOperationCts?.Dispose();
         _updateOperationCts = null;
+        _holidaySyncCts?.Cancel();
+        _holidaySyncCts?.Dispose();
+        _holidaySyncCts = null;
         _settingsService.SettingsChanged -= OnSettingsChanged;
+        _customHolidayService.RulesChanged -= OnCustomHolidayRulesChanged;
         _updateService.UpdateStateChanged -= OnUpdateStateChanged;
+        _holidaySyncService.SyncStateChanged -= OnHolidaySyncStateChanged;
         Closed -= OnWindowClosed;
     }
 }
