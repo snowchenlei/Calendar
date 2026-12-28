@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "1.0.0",
     [ValidateSet("win-x64", "win-x86", "win-arm64")]
     [string]$Runtime = "win-x64",
@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$projectPath = Join-Path $repoRoot "src\Snow.Calendar.Desktop\Snow.Calendar.Desktop.csproj"
+$projectPath = Join-Path $repoRoot "aspnet-core\Snow.Calendar.Desktop\Snow.Calendar.Desktop.csproj"
 $publishDir = Join-Path $repoRoot "artifacts\publish\$Runtime"
 $installerOutputDir = Join-Path $repoRoot "artifacts\installer"
 $issPath = Join-Path $PSScriptRoot "Snow.Calendar.Desktop.iss"

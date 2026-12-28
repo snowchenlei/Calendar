@@ -2,13 +2,13 @@
 # 此 .gitignore 文件已由 Microsoft(R) Visual Studio 自动创建。
 ################################################################################
 
-/src/.vs
-/src/.idea/
-/src/Snow.Calendar.Web/bin
-/src/Snow.Calendar.Web/obj
-/src/Snow.Calendar.Desktop/bin
-/src/Snow.Calendar.Desktop/obj
+/aspnet-core/.vs
+/aspnet-core/.idea/
+/aspnet-core/Snow.Calendar.Desktop/bin
+/aspnet-core/Snow.Calendar.Desktop/obj
+/aspnet-core/Snow.Calendar.Common/bin
+/aspnet-core/Snow.Calendar.Common/obj
 .vshistory/
-/src/Snow.Calendar.Common/bin
-/src/Snow.Calendar.Common/obj
 /artifacts/
+/web/node_modules/
+/web/dist/

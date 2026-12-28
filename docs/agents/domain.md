@@ -22,7 +22,7 @@ Single-context repo:
 │   ├── 0002-offline-first-shared-holiday-rules.md
 │   ├── 0003-winui3-for-native-flyout-fidelity.md
 │   └── 0004-standalone-settings-window.md
-└── src/
+└── aspnet-core/
 ```
 
 ## Use the glossary's vocabulary

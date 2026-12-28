@@ -1,6 +1,6 @@
 # 0002. 采用共享节假日配置与桌面端离线优先策略
 
-桌面端直接引用 `Snow.Calendar.Common` 在本地完成万年历与节假日计算，并与 Web 项目共享同一套 `src/Config/*.json` 基准节假日规则配置，不依赖实时调用 `Snow.Calendar.Web` HTTP 接口。
+桌面端直接引用 `Snow.Calendar.Common` 在本地完成万年历与节假日计算，并与纯前端 Web 项目共享同一套 `aspnet-core/Config/*.json` 基准节假日规则配置，不依赖任何后端 HTTP 接口。
 
 运行时策略为“离线优先 + 可选远程同步”：
 

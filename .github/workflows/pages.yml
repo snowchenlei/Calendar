@@ -6,9 +6,8 @@ on:
       - master
       - main
     paths:
-      - 'site/**'
-      - 'src/Config/holiday.json'
-      - 'src/Config/workday.json'
+      - 'web/**'
+      - 'aspnet-core/Config/*.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -41,8 +40,8 @@ jobs:
           from pathlib import Path
 
           files = [
-              Path("src/Config/holiday.json"),
-              Path("src/Config/workday.json"),
+              Path("aspnet-core/Config/holiday.json"),
+              Path("aspnet-core/Config/workday.json"),
           ]
 
           for path in files:
@@ -79,13 +78,25 @@ jobs:
               print(f"Validated {path}: {min(years)}-{max(years)} ({len(years)} years)")
           PY
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install & Build Web
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
       - name: Assemble Pages artifact
         run: |
           rm -rf _site
+          cp -r web/dist _site
           mkdir -p _site/config
-          cp -r site/. _site/
-          cp src/Config/holiday.json _site/config/holiday.json
-          cp src/Config/workday.json _site/config/workday.json
+          cp aspnet-core/Config/*.json _site/config/
           touch _site/.nojekyll
 
       - name: Setup Pages
