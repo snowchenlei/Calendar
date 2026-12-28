@@ -5,7 +5,7 @@
 运行时策略为“离线优先 + 可选远程同步”：
 
 - 文化节日配置（`solarHoliday.json`、`lunarHoliday.json`、`weekHoliday.json`）保持本地随包副本 + 程序集内嵌资源只读加载。
-- 年度调休配置（`holiday.json`、`workday.json`）支持从 GitHub Raw（`snowchenlei/Calendar/main/src/Config/`）整文件批次拉取校验并原子缓存至 `%LocalAppData%\Snow.Calendar\Config\`（配合 `sync-meta.json` 记录 ETag、SHA256 与应用版本）。
+- 年度调休配置（`holiday.json`、`workday.json`）由 GitHub Actions 校验后发布至 GitHub Pages（`https://snowchenlei.github.io/Calendar/config/`），使客户端同步地址与 Git 分支名和仓库目录结构解耦；桌面端整文件批次拉取校验并原子缓存至 `%LocalAppData%\Snow.Calendar\Config\`（配合 `sync-meta.json` 记录 ETag、SHA256 与应用版本）。
 - 年度调休加载优先级为：远程缓存目录 > 程序目录 `Config` > 程序集内嵌资源；当随包配置最大年份更高，或最大年份相同且应用版本已升级时，优先使用随包配置以避免离线升级回退。
 - 远程同步采用与 `UpdateService` 一致的直连 HTTPS、15 秒超时和启动后延迟 3 秒静默检查策略，并提供独立开关与手动触发入口；任一文件拉取或校验失败均保留现有配置不变，成功后在进程内原子替换并即时刷新浮窗、详情窗与桌面挂件。
 

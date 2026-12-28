@@ -2,6 +2,7 @@
 
 面向中国用户的万年历核心服务与 Windows 11 桌面日历工具，提供公历、农历、二十四节气、文化节日及国家法定放假日/调休补班日查询与展示。
 
+- 项目主页与调休数据：<https://snowchenlei.github.io/Calendar/>
 - 在线演示：<http://calendar.netcore.show/>
 
 ## 项目结构
@@ -12,8 +13,9 @@
 │   ├── Snow.Calendar.Desktop/   # Windows 桌面端托盘日历浮窗应用（.NET 10 + WinUI 3）
 │   ├── Snow.Calendar.Web/       # ASP.NET Core Web 页面与 RESTful API（.NET 10 + Swagger UI）
 │   └── Config/                  # 节假日与调休规则配置文件
+├── site/                        # GitHub Pages 静态主页源码（部署时同步发布 holiday.json / workday.json）
 ├── installer/                   # 桌面端打包脚本与 Inno Setup 安装包配置
-├── .github/workflows/           # GitHub Actions 自动构建与发布工作流
+├── .github/workflows/           # GitHub Actions 自动构建、发布与 Pages 部署工作流
 └── GLOSSARY.md                  # 项目领域术语表
 ```
 

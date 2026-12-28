@@ -6,12 +6,12 @@ using Snow.Calendar.Desktop.Models;
 namespace Snow.Calendar.Desktop.Services;
 
 /// <summary>
-/// 从 GitHub Raw 同步年度法定放假日（holiday.json）与调休补班日（workday.json）配置。
+/// 从 GitHub Pages 同步年度法定放假日（holiday.json）与调休补班日（workday.json）配置。
 /// 两个文件作为一个批次校验并原子落盘，成功后触发内存配置热刷新。
 /// </summary>
 public sealed class HolidaySyncService : IDisposable
 {
-    public const string DefaultBaseUrl = "https://raw.githubusercontent.com/snowchenlei/Calendar/main/src/Config/";
+    public const string DefaultBaseUrl = "https://snowchenlei.github.io/Calendar/config/";
 
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
     private static readonly JsonSerializerOptions MetaJsonOptions = new()

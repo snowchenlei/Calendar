@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="6" y="10" width="52" height="48" rx="12" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2"/>
+  <path d="M6 22C6 15.3726 11.3726 10 18 10H46C52.6274 10 58 15.3726 58 22V26H6V22Z" fill="#C83E37"/>
+  <rect x="19" y="5" width="5" height="11" rx="2.5" fill="#991B1B"/>
+  <rect x="40" y="5" width="5" height="11" rx="2.5" fill="#991B1B"/>
+  <text x="32" y="48" text-anchor="middle" font-family="'Segoe UI', 'Microsoft YaHei UI', sans-serif" font-size="22" font-weight="700" fill="#1F2937">历</text>
+</svg>
