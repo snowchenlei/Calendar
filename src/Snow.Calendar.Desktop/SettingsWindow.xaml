@@ -1482,7 +1482,7 @@
                                 <TextBlock
                                     FontSize="12"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Text="仅保存在本地（custom-holidays.json），不影响他人；支持按公历或农历每年重复。"
+                                    Text="添加你的专属节日或纪念日，支持公历和农历，每年自动显示。"
                                     TextWrapping="WrapWholeWords" />
                             </StackPanel>
 

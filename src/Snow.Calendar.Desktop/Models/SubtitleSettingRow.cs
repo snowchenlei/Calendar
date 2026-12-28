@@ -206,7 +206,7 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
 
     private static (string Title, string Description) GetMetadata(SubtitleKind kind) => kind switch
     {
-        SubtitleKind.CustomHoliday => ("自定义节日", "用户本地添加的公历或农历规则"),
+        SubtitleKind.CustomHoliday => ("自定义节日", "你专属的公历或农历节日"),
         SubtitleKind.SolarTerm => ("二十四节气", "立春、清明、冬至等节气"),
         SubtitleKind.LunarHoliday => ("农历节日", "春节、元宵节、端午节、中秋节等"),
         SubtitleKind.SolarHoliday => ("公历节日", "元旦、劳动节、国庆节及纪念日"),
