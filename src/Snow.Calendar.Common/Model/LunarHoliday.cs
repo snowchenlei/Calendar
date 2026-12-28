@@ -10,5 +10,6 @@
         public int Recess { get; set; }
         public string HolidayName { get; set; }
         public string HolidayAll { get; set; }
+        public bool DefaultEnabled { get; set; } = true;
     }
 }

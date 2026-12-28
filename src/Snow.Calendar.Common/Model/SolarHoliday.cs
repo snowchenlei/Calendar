@@ -10,5 +10,6 @@
         public int Recess { get; set; } //假期长度
         public string HolidayName { get; set; } = default!;
         public string HolidayAll { get; set; } = default!;
+        public bool DefaultEnabled { get; set; } = true;
     }
 }

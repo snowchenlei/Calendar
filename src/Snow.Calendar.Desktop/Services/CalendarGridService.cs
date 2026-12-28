@@ -8,7 +8,10 @@ namespace Snow.Calendar.Desktop.Services;
 /// <summary>
 /// 组装支持周起始日、动态行数与周数计算的月历网格数据。
 /// </summary>
-public sealed class CalendarGridService(ICalendarService calendarService, CustomHolidayService customHolidayService)
+public sealed class CalendarGridService(
+    ICalendarService calendarService,
+    CustomHolidayService customHolidayService,
+    OfflineResource resource)
 {
     public const int ColumnsPerWeek = 7;
     public const int MaxRowCount = 6;
@@ -85,7 +88,7 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
             CalendarDay day = calendarDate.CalendarDay;
             CalendarMonth lunarMonth = calendarDate.CalendarMonth;
 
-            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(date, day, lunarMonth, subtitleItems, settings, customRules);
+            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(date, day, lunarMonth, subtitleItems, settings, customRules, resource);
 
             bool isWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
             bool showAdjustments = settings.ShowHolidayAdjustments;
@@ -166,7 +169,7 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
         string recommendsText = day.Recommends.Count > 0 ? string.Join(' ', day.Recommends) : "无";
         string avoidsText = day.Avoids.Count > 0 ? string.Join(' ', day.Avoids) : "无";
 
-        List<string> holidays = ResolveDetailHolidays(targetDate, lunarMonth, day, settings, customHolidayService.Current);
+        List<string> holidays = ResolveDetailHolidays(targetDate, lunarMonth, day, settings, customHolidayService.Current, resource);
 
         DayOfWeek firstDayOfWeek = settings.ToSystemDayOfWeek();
         int offsetFromWeekStart = ((int)targetDate.DayOfWeek - (int)firstDayOfWeek + ColumnsPerWeek) % ColumnsPerWeek;
@@ -232,7 +235,8 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
         CalendarMonth lunarMonth,
         CalendarDay day,
         AppSettings settings,
-        IReadOnlyList<CustomHolidayRule> customRules)
+        IReadOnlyList<CustomHolidayRule> customRules,
+        OfflineResource resource)
     {
         List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
         HashSet<SubtitleKind> enabledKinds = subtitleItems
@@ -260,21 +264,30 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
 
         if (enabledKinds.Contains(SubtitleKind.LunarHoliday)
             && !string.IsNullOrWhiteSpace(day.LunarHoliday.Key)
-            && settings.IsHolidayEnabled(SubtitleKind.LunarHoliday, day.LunarHoliday.Key))
+            && settings.IsHolidayEnabled(
+                SubtitleKind.LunarHoliday,
+                day.LunarHoliday.Key,
+                resource.IsHolidayDefaultEnabled(SubtitleKind.LunarHoliday, day.LunarHoliday.Key)))
         {
             AddHolidayTokens(holidays, seen, day.LunarHoliday.Value, day.LunarHoliday.Key);
         }
 
         if (enabledKinds.Contains(SubtitleKind.SolarHoliday)
             && !string.IsNullOrWhiteSpace(day.SolarHoliday.Key)
-            && settings.IsHolidayEnabled(SubtitleKind.SolarHoliday, day.SolarHoliday.Key))
+            && settings.IsHolidayEnabled(
+                SubtitleKind.SolarHoliday,
+                day.SolarHoliday.Key,
+                resource.IsHolidayDefaultEnabled(SubtitleKind.SolarHoliday, day.SolarHoliday.Key)))
         {
             AddHolidayTokens(holidays, seen, day.SolarHoliday.Value, day.SolarHoliday.Key);
         }
 
         if (enabledKinds.Contains(SubtitleKind.WeekHoliday)
             && !string.IsNullOrWhiteSpace(day.WeekDayHoliday)
-            && settings.IsHolidayEnabled(SubtitleKind.WeekHoliday, day.WeekDayHoliday))
+            && settings.IsHolidayEnabled(
+                SubtitleKind.WeekHoliday,
+                day.WeekDayHoliday,
+                resource.IsHolidayDefaultEnabled(SubtitleKind.WeekHoliday, day.WeekDayHoliday)))
         {
             string name = day.WeekDayHoliday.Trim();
             if (seen.Add(name))
@@ -356,7 +369,8 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
         CalendarMonth lunarMonth,
         IReadOnlyList<SubtitleItemSetting> subtitleItems,
         AppSettings settings,
-        IReadOnlyList<CustomHolidayRule> customRules)
+        IReadOnlyList<CustomHolidayRule> customRules,
+        OfflineResource resource)
     {
         foreach (SubtitleItemSetting item in subtitleItems)
         {
@@ -388,7 +402,10 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
                     if (!string.IsNullOrWhiteSpace(day.LunarHoliday.Key))
                     {
                         string name = day.LunarHoliday.Key.Trim();
-                        if (settings.IsHolidayEnabled(SubtitleKind.LunarHoliday, name))
+                        if (settings.IsHolidayEnabled(
+                            SubtitleKind.LunarHoliday,
+                            name,
+                            resource.IsHolidayDefaultEnabled(SubtitleKind.LunarHoliday, name)))
                         {
                             return (name, true);
                         }
@@ -399,7 +416,10 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
                     if (!string.IsNullOrWhiteSpace(day.SolarHoliday.Key))
                     {
                         string name = day.SolarHoliday.Key.Trim();
-                        if (settings.IsHolidayEnabled(SubtitleKind.SolarHoliday, name))
+                        if (settings.IsHolidayEnabled(
+                            SubtitleKind.SolarHoliday,
+                            name,
+                            resource.IsHolidayDefaultEnabled(SubtitleKind.SolarHoliday, name)))
                         {
                             return (name, true);
                         }
@@ -410,7 +430,10 @@ public sealed class CalendarGridService(ICalendarService calendarService, Custom
                     if (!string.IsNullOrWhiteSpace(day.WeekDayHoliday))
                     {
                         string name = day.WeekDayHoliday.Trim();
-                        if (settings.IsHolidayEnabled(SubtitleKind.WeekHoliday, name))
+                        if (settings.IsHolidayEnabled(
+                            SubtitleKind.WeekHoliday,
+                            name,
+                            resource.IsHolidayDefaultEnabled(SubtitleKind.WeekHoliday, name)))
                         {
                             return (name, true);
                         }

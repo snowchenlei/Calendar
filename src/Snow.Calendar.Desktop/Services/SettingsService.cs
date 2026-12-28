@@ -44,7 +44,7 @@ public sealed class SettingsService
     {
         next.DesktopWidgetOpacity = Math.Clamp(next.DesktopWidgetOpacity, 30, 100);
         next.SubtitleItems = AppSettings.NormalizeSubtitleItems(next.SubtitleItems);
-        next.DisabledHolidays = AppSettings.NormalizeDisabledHolidays(next.DisabledHolidays);
+        next.HolidayOverrides = AppSettings.NormalizeHolidayOverrides(next.HolidayOverrides);
 
         if (_current.ValueEquals(next))
         {
@@ -215,11 +215,43 @@ public sealed class SettingsService
                 settings.SubtitleItems = AppSettings.NormalizeSubtitleItems(parsedItems);
             }
 
-            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.DisabledHolidays), out JsonElement disabledElement)
-                && disabledElement.ValueKind == JsonValueKind.Object)
+            if (TryGetPropertyIgnoreCase(root, nameof(AppSettings.HolidayOverrides), out JsonElement overridesElement)
+                && overridesElement.ValueKind == JsonValueKind.Object)
             {
-                Dictionary<SubtitleKind, List<string>> parsedDisabled = [];
-                foreach (JsonProperty prop in disabledElement.EnumerateObject())
+                Dictionary<SubtitleKind, Dictionary<string, bool>> parsedOverrides = [];
+                foreach (JsonProperty categoryProp in overridesElement.EnumerateObject())
+                {
+                    if (!Enum.TryParse(categoryProp.Name, ignoreCase: true, out SubtitleKind kind)
+                        || !Enum.IsDefined(kind)
+                        || categoryProp.Value.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    Dictionary<string, bool> entries = new(StringComparer.Ordinal);
+                    foreach (JsonProperty holidayProp in categoryProp.Value.EnumerateObject())
+                    {
+                        if (!string.IsNullOrWhiteSpace(holidayProp.Name)
+                            && holidayProp.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                        {
+                            entries[holidayProp.Name.Trim()] = holidayProp.Value.GetBoolean();
+                        }
+                    }
+
+                    if (entries.Count > 0)
+                    {
+                        parsedOverrides[kind] = entries;
+                    }
+                }
+
+                settings.HolidayOverrides = AppSettings.NormalizeHolidayOverrides(parsedOverrides);
+            }
+            else if (TryGetPropertyIgnoreCase(root, "DisabledHolidays", out JsonElement legacyDisabledElement)
+                && legacyDisabledElement.ValueKind == JsonValueKind.Object)
+            {
+                // 兼容旧版黑名单配置：保留用户明确关闭过的节日为 false，其余节日交由系统 DefaultEnabled 决定。
+                Dictionary<SubtitleKind, Dictionary<string, bool>> migratedOverrides = [];
+                foreach (JsonProperty prop in legacyDisabledElement.EnumerateObject())
                 {
                     if (!Enum.TryParse(prop.Name, ignoreCase: true, out SubtitleKind kind)
                         || !Enum.IsDefined(kind)
@@ -228,7 +260,7 @@ public sealed class SettingsService
                         continue;
                     }
 
-                    List<string> names = [];
+                    Dictionary<string, bool> entries = new(StringComparer.Ordinal);
                     foreach (JsonElement nameElement in prop.Value.EnumerateArray())
                     {
                         if (nameElement.ValueKind == JsonValueKind.String)
@@ -236,18 +268,18 @@ public sealed class SettingsService
                             string? name = nameElement.GetString();
                             if (!string.IsNullOrWhiteSpace(name))
                             {
-                                names.Add(name.Trim());
+                                entries[name.Trim()] = false;
                             }
                         }
                     }
 
-                    if (names.Count > 0)
+                    if (entries.Count > 0)
                     {
-                        parsedDisabled[kind] = names;
+                        migratedOverrides[kind] = entries;
                     }
                 }
 
-                settings.DisabledHolidays = AppSettings.NormalizeDisabledHolidays(parsedDisabled);
+                settings.HolidayOverrides = AppSettings.NormalizeHolidayOverrides(migratedOverrides);
             }
         }
         catch

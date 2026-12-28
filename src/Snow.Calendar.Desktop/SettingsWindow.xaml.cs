@@ -236,7 +236,7 @@ public sealed partial class SettingsWindow : Window
                 row.UpdateOrder(i, normalized.Count);
                 foreach (HolidayOptionRow option in row.AllHolidayOptions)
                 {
-                    option.IsEnabled = settings.IsHolidayEnabled(row.Kind, option.Name);
+                    option.IsEnabled = settings.IsHolidayEnabled(row.Kind, option.Name, option.DefaultEnabled);
                 }
 
                 row.NotifyHolidaySelectionChanged();
@@ -280,13 +280,23 @@ public sealed partial class SettingsWindow : Window
                     }
 
                     string dateHint = $"农历{item.Month}月{item.Day}日";
-                    options.Add(new HolidayOptionRow(kind, name, dateHint, settings.IsHolidayEnabled(kind, name)));
+                    options.Add(new HolidayOptionRow(
+                        kind,
+                        name,
+                        dateHint,
+                        item.DefaultEnabled,
+                        settings.IsHolidayEnabled(kind, name, item.DefaultEnabled)));
                 }
 
                 // HolidayHelper 在未命中本地配置时会从 tyme4net 补充传统节日（如除夕）
                 if (seen.Add("除夕"))
                 {
-                    options.Add(new HolidayOptionRow(kind, "除夕", "腊月末", settings.IsHolidayEnabled(kind, "除夕")));
+                    options.Add(new HolidayOptionRow(
+                        kind,
+                        "除夕",
+                        "腊月末",
+                        defaultEnabled: true,
+                        settings.IsHolidayEnabled(kind, "除夕", defaultEnabled: true)));
                 }
                 break;
 
@@ -300,7 +310,12 @@ public sealed partial class SettingsWindow : Window
                     }
 
                     string dateHint = $"{item.Month:D2}-{item.Day:D2}";
-                    options.Add(new HolidayOptionRow(kind, name, dateHint, settings.IsHolidayEnabled(kind, name)));
+                    options.Add(new HolidayOptionRow(
+                        kind,
+                        name,
+                        dateHint,
+                        item.DefaultEnabled,
+                        settings.IsHolidayEnabled(kind, name, item.DefaultEnabled)));
                 }
                 break;
 
@@ -325,7 +340,12 @@ public sealed partial class SettingsWindow : Window
                         _ => $"周{item.WeekDay}"
                     };
                     string dateHint = $"{item.Month}月第{item.WeekAtMonth}个{weekdayLabel}";
-                    options.Add(new HolidayOptionRow(kind, name, dateHint, settings.IsHolidayEnabled(kind, name)));
+                    options.Add(new HolidayOptionRow(
+                        kind,
+                        name,
+                        dateHint,
+                        item.DefaultEnabled,
+                        settings.IsHolidayEnabled(kind, name, item.DefaultEnabled)));
                 }
                 break;
         }
@@ -333,28 +353,35 @@ public sealed partial class SettingsWindow : Window
         return options;
     }
 
-    private void CommitDisabledHolidays()
+    private void CommitHolidayOverride(SubtitleKind kind, string holidayName, bool isEnabled)
     {
-        Dictionary<SubtitleKind, List<string>> disabled = [];
-        foreach (SubtitleSettingRow row in _subtitleRows)
+        _settingsService.Update(s =>
         {
-            if (!row.HasHolidayOptions)
+            if (!s.HolidayOverrides.TryGetValue(kind, out Dictionary<string, bool>? categoryOverrides))
             {
-                continue;
+                categoryOverrides = new Dictionary<string, bool>(StringComparer.Ordinal);
+                s.HolidayOverrides[kind] = categoryOverrides;
             }
 
-            List<string> disabledNames = row.AllHolidayOptions
-                .Where(option => !option.IsEnabled)
-                .Select(option => option.Name)
-                .ToList();
+            categoryOverrides[holidayName] = isEnabled;
+        });
+    }
 
-            if (disabledNames.Count > 0)
+    private void CommitCategoryHolidayOverrides(SubtitleKind kind, IEnumerable<HolidayOptionRow> options)
+    {
+        _settingsService.Update(s =>
+        {
+            if (!s.HolidayOverrides.TryGetValue(kind, out Dictionary<string, bool>? categoryOverrides))
             {
-                disabled[row.Kind] = disabledNames;
+                categoryOverrides = new Dictionary<string, bool>(StringComparer.Ordinal);
+                s.HolidayOverrides[kind] = categoryOverrides;
             }
-        }
 
-        _settingsService.Update(s => s.DisabledHolidays = disabled);
+            foreach (HolidayOptionRow option in options)
+            {
+                categoryOverrides[option.Name] = option.IsEnabled;
+            }
+        });
     }
 
     private void RefreshSubtitleRowOrder()
@@ -529,7 +556,7 @@ public sealed partial class SettingsWindow : Window
         option.IsEnabled = checkBox.IsChecked == true;
         SubtitleSettingRow? parentRow = _subtitleRows.FirstOrDefault(r => r.Kind == option.CategoryKind);
         parentRow?.NotifyHolidaySelectionChanged();
-        CommitDisabledHolidays();
+        CommitHolidayOverride(option.CategoryKind, option.Name, option.IsEnabled);
     }
 
     private void OnSelectAllHolidaysClick(object sender, RoutedEventArgs e)
@@ -545,7 +572,7 @@ public sealed partial class SettingsWindow : Window
         }
 
         row.NotifyHolidaySelectionChanged();
-        CommitDisabledHolidays();
+        CommitCategoryHolidayOverrides(row.Kind, row.AllHolidayOptions);
     }
 
     private void OnClearAllHolidaysClick(object sender, RoutedEventArgs e)
@@ -561,7 +588,7 @@ public sealed partial class SettingsWindow : Window
         }
 
         row.NotifyHolidaySelectionChanged();
-        CommitDisabledHolidays();
+        CommitCategoryHolidayOverrides(row.Kind, row.AllHolidayOptions);
     }
 
     private void OnSubtitleCheckBoxClick(object sender, RoutedEventArgs e)

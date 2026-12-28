@@ -12,15 +12,23 @@ public sealed class HolidayOptionRow : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public HolidayOptionRow(SubtitleKind categoryKind, string name, string dateHint, bool isEnabled)
+    public HolidayOptionRow(
+        SubtitleKind categoryKind,
+        string name,
+        string dateHint,
+        bool defaultEnabled,
+        bool isEnabled)
     {
         CategoryKind = categoryKind;
         Name = name;
         DateHint = dateHint;
+        DefaultEnabled = defaultEnabled;
         _isEnabled = isEnabled;
     }
 
     public SubtitleKind CategoryKind { get; }
+
+    public bool DefaultEnabled { get; }
 
     public string CategoryTitle => CategoryKind switch
     {

@@ -9,5 +9,6 @@
         public int WeekAtMonth { get; set; }
         public int WeekDay { get; set; }
         public string HolidayName { get; set; }
+        public bool DefaultEnabled { get; set; } = true;
     }
 }

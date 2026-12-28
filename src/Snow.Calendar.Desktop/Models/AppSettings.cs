@@ -112,9 +112,10 @@ public sealed class AppSettings
     public List<SubtitleItemSetting> SubtitleItems { get; set; } = CreateDefaultSubtitleItems();
 
     /// <summary>
-    /// 按副标题类别记录被用户取消勾选的具体节日名称（默认空集合表示全部启用）。
+    /// 按副标题类别记录用户手动操作过的节日显隐覆盖（true = 强制显示，false = 强制隐藏）；
+    /// 未记录的节日自动跟随系统默认配置（DefaultEnabled）。
     /// </summary>
-    public Dictionary<SubtitleKind, List<string>> DisabledHolidays { get; set; } = [];
+    public Dictionary<SubtitleKind, Dictionary<string, bool>> HolidayOverrides { get; set; } = [];
 
     public static AppSettings CreateDefault() => new();
 
@@ -170,28 +171,32 @@ public sealed class AppSettings
         return normalized;
     }
 
-    public static Dictionary<SubtitleKind, List<string>> NormalizeDisabledHolidays(
-        IDictionary<SubtitleKind, List<string>>? source)
+    public static Dictionary<SubtitleKind, Dictionary<string, bool>> NormalizeHolidayOverrides(
+        IDictionary<SubtitleKind, Dictionary<string, bool>>? source)
     {
-        Dictionary<SubtitleKind, List<string>> normalized = [];
+        Dictionary<SubtitleKind, Dictionary<string, bool>> normalized = [];
         if (source is null)
         {
             return normalized;
         }
 
-        foreach ((SubtitleKind kind, List<string>? names) in source)
+        foreach ((SubtitleKind kind, Dictionary<string, bool>? entries) in source)
         {
-            if (!Enum.IsDefined(kind) || names is null || names.Count == 0)
+            if (!Enum.IsDefined(kind) || entries is null || entries.Count == 0)
             {
                 continue;
             }
 
-            List<string> cleaned = names
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Select(n => n.Trim())
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(n => n, StringComparer.Ordinal)
-                .ToList();
+            Dictionary<string, bool> cleaned = new(StringComparer.Ordinal);
+            foreach ((string rawName, bool enabled) in entries.OrderBy(pair => pair.Key?.Trim(), StringComparer.Ordinal))
+            {
+                if (string.IsNullOrWhiteSpace(rawName))
+                {
+                    continue;
+                }
+
+                cleaned[rawName.Trim()] = enabled;
+            }
 
             if (cleaned.Count > 0)
             {
@@ -202,20 +207,52 @@ public sealed class AppSettings
         return normalized;
     }
 
-    public bool IsHolidayEnabled(SubtitleKind kind, string? holidayName)
+    public static bool AreHolidayOverridesEqual(
+        IDictionary<SubtitleKind, Dictionary<string, bool>>? left,
+        IDictionary<SubtitleKind, Dictionary<string, bool>>? right)
+    {
+        Dictionary<SubtitleKind, Dictionary<string, bool>> leftNormalized = NormalizeHolidayOverrides(left);
+        Dictionary<SubtitleKind, Dictionary<string, bool>> rightNormalized = NormalizeHolidayOverrides(right);
+        if (leftNormalized.Count != rightNormalized.Count)
+        {
+            return false;
+        }
+
+        foreach ((SubtitleKind kind, Dictionary<string, bool> leftEntries) in leftNormalized)
+        {
+            if (!rightNormalized.TryGetValue(kind, out Dictionary<string, bool>? rightEntries)
+                || leftEntries.Count != rightEntries.Count)
+            {
+                return false;
+            }
+
+            foreach ((string name, bool leftEnabled) in leftEntries)
+            {
+                if (!rightEntries.TryGetValue(name, out bool rightEnabled) || leftEnabled != rightEnabled)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    public bool IsHolidayEnabled(SubtitleKind kind, string? holidayName, bool defaultEnabled = true)
     {
         if (string.IsNullOrWhiteSpace(holidayName))
         {
             return false;
         }
 
-        if (!DisabledHolidays.TryGetValue(kind, out List<string>? disabledList) || disabledList.Count == 0)
+        string trimmed = holidayName.Trim();
+        if (HolidayOverrides.TryGetValue(kind, out Dictionary<string, bool>? overrides)
+            && overrides.TryGetValue(trimmed, out bool userEnabled))
         {
-            return true;
+            return userEnabled;
         }
 
-        string trimmed = holidayName.Trim();
-        return !disabledList.Contains(trimmed, StringComparer.Ordinal);
+        return defaultEnabled;
     }
 
     public AppSettings Clone() => new()
@@ -238,7 +275,7 @@ public sealed class AppSettings
         DesktopWidgetX = DesktopWidgetX,
         DesktopWidgetY = DesktopWidgetY,
         SubtitleItems = NormalizeSubtitleItems(SubtitleItems),
-        DisabledHolidays = NormalizeDisabledHolidays(DisabledHolidays)
+        HolidayOverrides = NormalizeHolidayOverrides(HolidayOverrides)
     };
 
     public bool ValueEquals(AppSettings? other)
@@ -280,23 +317,7 @@ public sealed class AppSettings
             }
         }
 
-        Dictionary<SubtitleKind, List<string>> leftDisabled = NormalizeDisabledHolidays(DisabledHolidays);
-        Dictionary<SubtitleKind, List<string>> rightDisabled = NormalizeDisabledHolidays(other.DisabledHolidays);
-        if (leftDisabled.Count != rightDisabled.Count)
-        {
-            return false;
-        }
-
-        foreach ((SubtitleKind kind, List<string> leftNames) in leftDisabled)
-        {
-            if (!rightDisabled.TryGetValue(kind, out List<string>? rightNames)
-                || !leftNames.SequenceEqual(rightNames, StringComparer.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return AreHolidayOverridesEqual(HolidayOverrides, other.HolidayOverrides);
     }
 
     public bool IsDefault() => ValueEquals(CreateDefault());

@@ -409,7 +409,7 @@ public sealed partial class DesktopWidgetWindow : Window
                 || updated.ShowHolidayAdjustments != previous.ShowHolidayAdjustments
                 || updated.WeekendRestBadgeMode != previous.WeekendRestBadgeMode
                 || !AreSubtitleItemsEqual(previous.SubtitleItems, updated.SubtitleItems)
-                || !AreDisabledHolidaysEqual(previous.DisabledHolidays, updated.DisabledHolidays);
+                || !AppSettings.AreHolidayOverridesEqual(previous.HolidayOverrides, updated.HolidayOverrides);
             bool windowStyleOrOpacityChanged = updated.DesktopWidgetClickThrough != previous.DesktopWidgetClickThrough
                 || Math.Clamp(updated.DesktopWidgetOpacity, 30, 100) != Math.Clamp(previous.DesktopWidgetOpacity, 30, 100);
             bool enabledChanged = updated.DesktopWidgetEnabled != previous.DesktopWidgetEnabled;
@@ -525,29 +525,6 @@ public sealed partial class DesktopWidgetWindow : Window
         for (int i = 0; i < leftNormalized.Count; i++)
         {
             if (!leftNormalized[i].ValueEquals(rightNormalized[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool AreDisabledHolidaysEqual(
-        IDictionary<SubtitleKind, List<string>> left,
-        IDictionary<SubtitleKind, List<string>> right)
-    {
-        Dictionary<SubtitleKind, List<string>> leftNormalized = AppSettings.NormalizeDisabledHolidays(left);
-        Dictionary<SubtitleKind, List<string>> rightNormalized = AppSettings.NormalizeDisabledHolidays(right);
-        if (leftNormalized.Count != rightNormalized.Count)
-        {
-            return false;
-        }
-
-        foreach ((SubtitleKind kind, List<string> leftNames) in leftNormalized)
-        {
-            if (!rightNormalized.TryGetValue(kind, out List<string>? rightNames)
-                || !leftNames.SequenceEqual(rightNames, StringComparer.Ordinal))
             {
                 return false;
             }

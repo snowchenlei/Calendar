@@ -3,36 +3,42 @@
     "Month": 5,
     "WeekAtMonth": 2,
     "WeekDay": 1,
-    "HolidayName": "母亲节"
+    "HolidayName": "母亲节",
+    "DefaultEnabled": true
   },
   {
     "Month": 5,
     "WeekAtMonth": 3,
     "WeekDay": 1,
-    "HolidayName": "全国助残日"
+    "HolidayName": "全国助残日",
+    "DefaultEnabled": false
   },
   {
     "Month": 6,
     "WeekAtMonth": 3,
     "WeekDay": 1,
-    "HolidayName": "父亲节"
+    "HolidayName": "父亲节",
+    "DefaultEnabled": true
   },
   {
     "Month": 9,
     "WeekAtMonth": 4,
     "WeekDay": 1,
-    "HolidayName": "国际聋人日"
+    "HolidayName": "国际聋人日",
+    "DefaultEnabled": false
   },
   {
     "Month": 10,
     "WeekAtMonth": 1,
     "WeekDay": 2,
-    "HolidayName": "世界住房日"
+    "HolidayName": "世界住房日",
+    "DefaultEnabled": false
   },
   {
     "Month": 11,
     "WeekAtMonth": 4,
     "WeekDay": 5,
-    "HolidayName": "感恩节"
+    "HolidayName": "感恩节",
+    "DefaultEnabled": true
   }
 ]
