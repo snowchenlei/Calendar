@@ -2,6 +2,8 @@ using System.Globalization;
 using Snow.Calendar.Common.Model;
 using Snow.Calendar.Common.Service;
 using Snow.Calendar.Desktop.Models;
+using tyme.lunar;
+using tyme.solar;
 
 namespace Snow.Calendar.Desktop.Services;
 
@@ -10,12 +12,13 @@ namespace Snow.Calendar.Desktop.Services;
 /// </summary>
 public sealed class CalendarGridService(
     ICalendarService calendarService,
-    CustomHolidayService customHolidayService,
-    OfflineResource resource)
+    IHolidayHelper holidayHelper,
+    CustomHolidayService customHolidayService)
 {
     public const int ColumnsPerWeek = 7;
     public const int MaxRowCount = 6;
     public const int GridCellCount = ColumnsPerWeek * MaxRowCount;
+    private const int MaxNextHolidaySearchDays = 400;
 
     private static readonly GregorianCalendar Gregorian = new();
 
@@ -88,7 +91,7 @@ public sealed class CalendarGridService(
             CalendarDay day = calendarDate.CalendarDay;
             CalendarMonth lunarMonth = calendarDate.CalendarMonth;
 
-            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(date, day, lunarMonth, subtitleItems, settings, customRules, resource);
+            (string subtitleText, bool isSpecialSubtitle) = ResolveSubtitle(date, day, lunarMonth, subtitleItems, settings, customRules);
 
             bool isWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
             bool showAdjustments = settings.ShowHolidayAdjustments;
@@ -169,7 +172,8 @@ public sealed class CalendarGridService(
         string recommendsText = day.Recommends.Count > 0 ? string.Join(' ', day.Recommends) : "无";
         string avoidsText = day.Avoids.Count > 0 ? string.Join(' ', day.Avoids) : "无";
 
-        List<string> holidays = ResolveDetailHolidays(targetDate, lunarMonth, day, settings, customHolidayService.Current, resource);
+        List<string> holidays = ResolveDetailHolidays(targetDate, lunarMonth, day, settings, customHolidayService.Current);
+        string nextHolidaySummary = ResolveNextImportantHolidaySummary(targetDate, settings);
 
         DayOfWeek firstDayOfWeek = settings.ToSystemDayOfWeek();
         int offsetFromWeekStart = ((int)targetDate.DayOfWeek - (int)firstDayOfWeek + ColumnsPerWeek) % ColumnsPerWeek;
@@ -191,9 +195,79 @@ public sealed class CalendarGridService(
             RecommendsText = recommendsText,
             AvoidsText = avoidsText,
             Holidays = holidays,
+            NextHolidaySummary = nextHolidaySummary,
             SolarTermSummary = solarTermSummary,
             YearProgressText = yearProgressText
         };
+    }
+
+    private string ResolveNextImportantHolidaySummary(DateTime targetDate, AppSettings settings)
+    {
+        List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
+        bool isImportantEnabled = subtitleItems.Any(item => item.Kind == SubtitleKind.ImportantHoliday && item.Enabled);
+        if (!isImportantEnabled || settings.ImportantHolidays.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        IReadOnlyList<string> importantOrder = settings.ImportantHolidays;
+        int maxDays = Math.Min(MaxNextHolidaySearchDays, (DateTime.MaxValue.Date - targetDate).Days);
+
+        for (int offset = 1; offset <= maxDays; offset++)
+        {
+            DateTime candidateDate = targetDate.AddDays(offset);
+            SolarDay solarDay = SolarDay.FromYmd(candidateDate.Year, candidateDate.Month, candidateDate.Day);
+            LunarDay lunarDay = solarDay.GetLunarDay();
+
+            int bestIndex = int.MaxValue;
+            string? bestShortName = null;
+
+            KeyValuePair<string, string> lunarHoliday = holidayHelper.GetLunarHoliday(lunarDay);
+            if (!string.IsNullOrWhiteSpace(lunarHoliday.Key))
+            {
+                string name = lunarHoliday.Key.Trim();
+                int index = IndexOfOrdinal(importantOrder, name);
+                if (index >= 0 && index < bestIndex)
+                {
+                    bestIndex = index;
+                    string shortName = holidayHelper.GetLunarHolidayShortName(lunarDay);
+                    bestShortName = string.IsNullOrWhiteSpace(shortName) ? name : shortName.Trim();
+                }
+            }
+
+            KeyValuePair<string, string> solarHoliday = holidayHelper.GetSolarHoliday(candidateDate);
+            if (!string.IsNullOrWhiteSpace(solarHoliday.Key))
+            {
+                string name = solarHoliday.Key.Trim();
+                int index = IndexOfOrdinal(importantOrder, name);
+                if (index >= 0 && index < bestIndex)
+                {
+                    bestIndex = index;
+                    string shortName = holidayHelper.GetSolarHolidayShortName(candidateDate);
+                    bestShortName = string.IsNullOrWhiteSpace(shortName) ? name : shortName.Trim();
+                }
+            }
+
+            string weekDayHoliday = holidayHelper.GetWeekDayHoliday(candidateDate);
+            if (!string.IsNullOrWhiteSpace(weekDayHoliday))
+            {
+                string name = weekDayHoliday.Trim();
+                int index = IndexOfOrdinal(importantOrder, name);
+                if (index >= 0 && index < bestIndex)
+                {
+                    bestIndex = index;
+                    string shortName = holidayHelper.GetWeekDayHolidayShortName(candidateDate);
+                    bestShortName = string.IsNullOrWhiteSpace(shortName) ? name : shortName.Trim();
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(bestShortName))
+            {
+                return $"距{bestShortName}还有{offset}天";
+            }
+        }
+
+        return string.Empty;
     }
 
     private static string FormatChineseWeekday(DayOfWeek dayOfWeek) => dayOfWeek switch
@@ -235,68 +309,147 @@ public sealed class CalendarGridService(
         CalendarMonth lunarMonth,
         CalendarDay day,
         AppSettings settings,
-        IReadOnlyList<CustomHolidayRule> customRules,
-        OfflineResource resource)
+        IReadOnlyList<CustomHolidayRule> customRules)
     {
         List<SubtitleItemSetting> subtitleItems = AppSettings.NormalizeSubtitleItems(settings.SubtitleItems);
-        HashSet<SubtitleKind> enabledKinds = subtitleItems
-            .Where(item => item.Enabled)
-            .Select(item => item.Kind)
-            .ToHashSet();
-
         List<string> holidays = [];
         HashSet<string> seen = new(StringComparer.Ordinal);
+        List<(string Name, string ShortName, string? AllNames)> builtInCandidates = CollectBuiltInHolidayCandidates(day);
 
-        if (enabledKinds.Contains(SubtitleKind.CustomHoliday))
+        foreach (SubtitleItemSetting item in subtitleItems)
         {
-            foreach (CustomHolidayRule rule in customRules)
+            if (!item.Enabled)
             {
-                if (rule.Matches(solarDate, lunarMonth, day))
-                {
-                    string name = rule.Name.Trim();
-                    if (seen.Add(name))
-                    {
-                        holidays.Add(name);
-                    }
-                }
+                continue;
             }
-        }
 
-        if (enabledKinds.Contains(SubtitleKind.LunarHoliday)
-            && !string.IsNullOrWhiteSpace(day.LunarHoliday.Key)
-            && settings.IsHolidayEnabled(
-                SubtitleKind.LunarHoliday,
-                day.LunarHoliday.Key,
-                resource.IsHolidayDefaultEnabled(SubtitleKind.LunarHoliday, day.LunarHoliday.Key)))
-        {
-            AddHolidayTokens(holidays, seen, day.LunarHoliday.Value, day.LunarHoliday.Key);
-        }
-
-        if (enabledKinds.Contains(SubtitleKind.SolarHoliday)
-            && !string.IsNullOrWhiteSpace(day.SolarHoliday.Key)
-            && settings.IsHolidayEnabled(
-                SubtitleKind.SolarHoliday,
-                day.SolarHoliday.Key,
-                resource.IsHolidayDefaultEnabled(SubtitleKind.SolarHoliday, day.SolarHoliday.Key)))
-        {
-            AddHolidayTokens(holidays, seen, day.SolarHoliday.Value, day.SolarHoliday.Key);
-        }
-
-        if (enabledKinds.Contains(SubtitleKind.WeekHoliday)
-            && !string.IsNullOrWhiteSpace(day.WeekDayHoliday)
-            && settings.IsHolidayEnabled(
-                SubtitleKind.WeekHoliday,
-                day.WeekDayHoliday,
-                resource.IsHolidayDefaultEnabled(SubtitleKind.WeekHoliday, day.WeekDayHoliday)))
-        {
-            string name = day.WeekDayHoliday.Trim();
-            if (seen.Add(name))
+            switch (item.Kind)
             {
-                holidays.Add(name);
+                case SubtitleKind.CustomHoliday:
+                    foreach (CustomHolidayRule rule in customRules)
+                    {
+                        if (rule.Matches(solarDate, lunarMonth, day))
+                        {
+                            string name = rule.Name.Trim();
+                            if (seen.Add(name))
+                            {
+                                holidays.Add(name);
+                            }
+                        }
+                    }
+                    break;
+
+                case SubtitleKind.ImportantHoliday:
+                    AppendMatchedTierHolidays(holidays, seen, builtInCandidates, settings.ImportantHolidays);
+                    break;
+
+                case SubtitleKind.NormalHoliday:
+                    AppendMatchedTierHolidays(holidays, seen, builtInCandidates, settings.NormalHolidays);
+                    break;
             }
         }
 
         return holidays;
+    }
+
+    private static List<(string Name, string ShortName, string? AllNames)> CollectBuiltInHolidayCandidates(CalendarDay day)
+    {
+        List<(string Name, string ShortName, string? AllNames)> candidates = [];
+
+        if (!string.IsNullOrWhiteSpace(day.LunarHoliday.Key))
+        {
+            string name = day.LunarHoliday.Key.Trim();
+            string shortName = string.IsNullOrWhiteSpace(day.LunarHolidayShortName)
+                ? name
+                : day.LunarHolidayShortName.Trim();
+            candidates.Add((name, shortName, day.LunarHoliday.Value));
+        }
+
+        if (!string.IsNullOrWhiteSpace(day.SolarHoliday.Key))
+        {
+            string name = day.SolarHoliday.Key.Trim();
+            string shortName = string.IsNullOrWhiteSpace(day.SolarHolidayShortName)
+                ? name
+                : day.SolarHolidayShortName.Trim();
+            candidates.Add((name, shortName, day.SolarHoliday.Value));
+        }
+
+        if (!string.IsNullOrWhiteSpace(day.WeekDayHoliday))
+        {
+            string weekName = day.WeekDayHoliday.Trim();
+            string weekShortName = string.IsNullOrWhiteSpace(day.WeekDayHolidayShortName)
+                ? weekName
+                : day.WeekDayHolidayShortName.Trim();
+            candidates.Add((weekName, weekShortName, weekName));
+        }
+
+        return candidates;
+    }
+
+    private static void AppendMatchedTierHolidays(
+        List<string> target,
+        HashSet<string> seen,
+        IReadOnlyList<(string Name, string ShortName, string? AllNames)> candidates,
+        IReadOnlyList<string> tierOrder)
+    {
+        if (candidates.Count == 0 || tierOrder.Count == 0)
+        {
+            return;
+        }
+
+        List<(int PriorityIndex, string Name, string? AllNames)> matched = [];
+        foreach ((string name, _, string? allNames) in candidates)
+        {
+            int index = IndexOfOrdinal(tierOrder, name);
+            if (index >= 0)
+            {
+                matched.Add((index, name, allNames));
+            }
+        }
+
+        matched.Sort((a, b) => a.PriorityIndex.CompareTo(b.PriorityIndex));
+        foreach ((_, string name, string? allNames) in matched)
+        {
+            AddHolidayTokens(target, seen, allNames, name);
+        }
+    }
+
+    private static string? FindHighestPriorityHolidayShortName(
+        IReadOnlyList<(string Name, string ShortName, string? AllNames)> candidates,
+        IReadOnlyList<string> tierOrder)
+    {
+        if (candidates.Count == 0 || tierOrder.Count == 0)
+        {
+            return null;
+        }
+
+        int bestIndex = int.MaxValue;
+        string? bestShortName = null;
+
+        foreach ((string name, string shortName, _) in candidates)
+        {
+            int index = IndexOfOrdinal(tierOrder, name);
+            if (index >= 0 && index < bestIndex)
+            {
+                bestIndex = index;
+                bestShortName = shortName;
+            }
+        }
+
+        return bestShortName;
+    }
+
+    private static int IndexOfOrdinal(IReadOnlyList<string> list, string target)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (string.Equals(list[i], target, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static void AddHolidayTokens(List<string> target, HashSet<string> seen, string? rawAll, string fallbackKey)
@@ -361,7 +514,7 @@ public sealed class CalendarGridService(
     }
 
     /// <summary>
-    /// 按用户勾选状态与优先级顺序取首个命中的副标题项；若均未启用或无内容则返回空。
+    /// 按用户勾选状态与优先级顺序取首个命中的副标题项；同档位同日命中多个节日时按档位内排序取首项。
     /// </summary>
     private static (string Text, bool IsSpecial) ResolveSubtitle(
         DateTime solarDate,
@@ -369,9 +522,10 @@ public sealed class CalendarGridService(
         CalendarMonth lunarMonth,
         IReadOnlyList<SubtitleItemSetting> subtitleItems,
         AppSettings settings,
-        IReadOnlyList<CustomHolidayRule> customRules,
-        OfflineResource resource)
+        IReadOnlyList<CustomHolidayRule> customRules)
     {
+        List<(string Name, string ShortName, string? AllNames)>? builtInCandidates = null;
+
         foreach (SubtitleItemSetting item in subtitleItems)
         {
             if (!item.Enabled)
@@ -391,6 +545,14 @@ public sealed class CalendarGridService(
                     }
                     break;
 
+                case SubtitleKind.ImportantHoliday:
+                    builtInCandidates ??= CollectBuiltInHolidayCandidates(day);
+                    if (FindHighestPriorityHolidayShortName(builtInCandidates, settings.ImportantHolidays) is string importantShortName)
+                    {
+                        return (importantShortName, true);
+                    }
+                    break;
+
                 case SubtitleKind.SolarTerm:
                     if (!string.IsNullOrWhiteSpace(day.SolarTerm))
                     {
@@ -398,62 +560,27 @@ public sealed class CalendarGridService(
                     }
                     break;
 
-                case SubtitleKind.LunarHoliday:
-                    if (!string.IsNullOrWhiteSpace(day.LunarHoliday.Key))
+                case SubtitleKind.NormalHoliday:
+                    builtInCandidates ??= CollectBuiltInHolidayCandidates(day);
+                    if (FindHighestPriorityHolidayShortName(builtInCandidates, settings.NormalHolidays) is string normalShortName)
                     {
-                        string name = day.LunarHoliday.Key.Trim();
-                        if (settings.IsHolidayEnabled(
-                            SubtitleKind.LunarHoliday,
-                            name,
-                            resource.IsHolidayDefaultEnabled(SubtitleKind.LunarHoliday, name)))
-                        {
-                            return (name, true);
-                        }
-                    }
-                    break;
-
-                case SubtitleKind.SolarHoliday:
-                    if (!string.IsNullOrWhiteSpace(day.SolarHoliday.Key))
-                    {
-                        string name = day.SolarHoliday.Key.Trim();
-                        if (settings.IsHolidayEnabled(
-                            SubtitleKind.SolarHoliday,
-                            name,
-                            resource.IsHolidayDefaultEnabled(SubtitleKind.SolarHoliday, name)))
-                        {
-                            return (name, true);
-                        }
-                    }
-                    break;
-
-                case SubtitleKind.WeekHoliday:
-                    if (!string.IsNullOrWhiteSpace(day.WeekDayHoliday))
-                    {
-                        string name = day.WeekDayHoliday.Trim();
-                        if (settings.IsHolidayEnabled(
-                            SubtitleKind.WeekHoliday,
-                            name,
-                            resource.IsHolidayDefaultEnabled(SubtitleKind.WeekHoliday, name)))
-                        {
-                            return (name, true);
-                        }
-                    }
-                    break;
-
-                case SubtitleKind.LunarDate:
-                    if (day.LunarDay == 1)
-                    {
-                        string monthName = lunarMonth.LunarMonthText.TrimStart('闰');
-                        string monthLabel = $"{(lunarMonth.IsLeapLunarMonth ? "闰" : string.Empty)}{monthName}月";
-                        return (monthLabel, false);
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(day.LunarDayText))
-                    {
-                        return (day.LunarDayText.Trim(), false);
+                        return (normalShortName, true);
                     }
                     break;
             }
+        }
+
+        // 未命中任何已启用的节日或节气时，固定以农历日期兜底显示。
+        if (day.LunarDay == 1)
+        {
+            string monthName = lunarMonth.LunarMonthText.TrimStart('闰');
+            string monthLabel = $"{(lunarMonth.IsLeapLunarMonth ? "闰" : string.Empty)}{monthName}月";
+            return (monthLabel, false);
+        }
+
+        if (!string.IsNullOrWhiteSpace(day.LunarDayText))
+        {
+            return (day.LunarDayText.Trim(), false);
         }
 
         return (string.Empty, false);

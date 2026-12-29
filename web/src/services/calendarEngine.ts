@@ -98,14 +98,20 @@ function matchWeekHoliday(date: Date, month: number, weekAtMonth: number, weekDa
   return weekDay + firstWeekEndDay + (weekAtMonth - 2) * 7 === date.getDate();
 }
 
+function resolveShortName(shortName: string | undefined, fullName: string): string {
+  const trimmedShort = shortName?.trim();
+  return trimmedShort || fullName.trim();
+}
+
 function getMatchedHolidays(
   date: Date,
   lunarMonth: number,
   lunarDay: number,
   isLeapLunarMonth: boolean,
   configs: CalendarConfigs
-): { primary: string[]; all: string[] } {
+): { primary: string[]; primaryShort: string[]; all: string[] } {
   const primary: string[] = [];
+  const primaryShort: string[] = [];
   const all: string[] = [];
   const month = date.getMonth() + 1;
   const day = date.getDate();
@@ -122,6 +128,7 @@ function getMatchedHolidays(
       pushUnique(all, rule.HolidayName);
       if (rule.DefaultEnabled) {
         pushUnique(primary, rule.HolidayName);
+        pushUnique(primaryShort, resolveShortName(rule.ShortName, rule.HolidayName));
       }
     }
   }
@@ -132,6 +139,7 @@ function getMatchedHolidays(
         pushUnique(all, rule.HolidayName);
         if (rule.DefaultEnabled) {
           pushUnique(primary, rule.HolidayName);
+          pushUnique(primaryShort, resolveShortName(rule.ShortName, rule.HolidayName));
         }
       }
     }
@@ -142,11 +150,12 @@ function getMatchedHolidays(
       pushUnique(all, rule.HolidayName);
       if (rule.DefaultEnabled) {
         pushUnique(primary, rule.HolidayName);
+        pushUnique(primaryShort, resolveShortName(rule.ShortName, rule.HolidayName));
       }
     }
   }
 
-  return { primary, all };
+  return { primary, primaryShort, all };
 }
 
 function getMonthDaysCount(year: number, month: number): number {
@@ -187,7 +196,7 @@ export function buildMonthCells(
     const lunarDayName = lunarDayObj.getName(); // 例如 "初一"、"十五"
     const lunarShort = lunarDayObj.getDay() === 1 ? lunarMonthName : lunarDayName;
 
-    const { primary } = getMatchedHolidays(
+    const { primary, primaryShort } = getMatchedHolidays(
       cellDate,
       lunarMonthObj.getMonth(),
       lunarDayObj.getDay(),
@@ -195,11 +204,12 @@ export function buildMonthCells(
       configs
     );
     const primaryHoliday = primary[0] || "";
+    const primaryHolidayShort = primaryShort[0] || primaryHoliday;
 
     let subtitle = lunarShort;
     let subtitleKind: "holiday" | "term" | "lunar" = "lunar";
-    if (primaryHoliday) {
-      subtitle = primaryHoliday;
+    if (primaryHolidayShort) {
+      subtitle = primaryHolidayShort;
       subtitleKind = "holiday";
     } else if (solarTerm) {
       subtitle = solarTerm;

@@ -23,9 +23,13 @@ public sealed class CalendarDayDetail
 
     public required IReadOnlyList<string> Holidays { get; init; }
 
+    public required string NextHolidaySummary { get; init; }
+
     public required string SolarTermSummary { get; init; }
 
     public required string YearProgressText { get; init; }
 
     public bool HasHolidays => Holidays.Count > 0;
+
+    public bool HasNextHoliday => !string.IsNullOrWhiteSpace(NextHolidaySummary);
 }

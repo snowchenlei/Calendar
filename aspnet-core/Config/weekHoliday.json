@@ -4,6 +4,7 @@
     "WeekAtMonth": 2,
     "WeekDay": 1,
     "HolidayName": "母亲节",
+    "ShortName": "母亲节",
     "DefaultEnabled": true
   },
   {
@@ -11,6 +12,7 @@
     "WeekAtMonth": 3,
     "WeekDay": 1,
     "HolidayName": "全国助残日",
+    "ShortName": "助残日",
     "DefaultEnabled": false
   },
   {
@@ -18,6 +20,7 @@
     "WeekAtMonth": 3,
     "WeekDay": 1,
     "HolidayName": "父亲节",
+    "ShortName": "父亲节",
     "DefaultEnabled": true
   },
   {
@@ -25,6 +28,7 @@
     "WeekAtMonth": 4,
     "WeekDay": 1,
     "HolidayName": "国际聋人日",
+    "ShortName": "聋人日",
     "DefaultEnabled": false
   },
   {
@@ -32,6 +36,7 @@
     "WeekAtMonth": 1,
     "WeekDay": 2,
     "HolidayName": "世界住房日",
+    "ShortName": "住房日",
     "DefaultEnabled": false
   },
   {
@@ -39,6 +44,7 @@
     "WeekAtMonth": 4,
     "WeekDay": 5,
     "HolidayName": "感恩节",
+    "ShortName": "感恩节",
     "DefaultEnabled": true
   }
 ]

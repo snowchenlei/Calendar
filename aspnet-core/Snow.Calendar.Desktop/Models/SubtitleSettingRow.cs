@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml;
 namespace Snow.Calendar.Desktop.Models;
 
 /// <summary>
-/// 设置窗口「副标题」标签页中的单条配置展示与交互模型。
+/// 设置窗口「副标题」标签页中的单条优先级项展示与交互模型。
 /// </summary>
 public sealed class SubtitleSettingRow : INotifyPropertyChanged
 {
@@ -15,7 +15,6 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
     private bool _canMoveUp;
     private bool _canMoveDown;
     private bool _isExpanded;
-    private string _searchText = string.Empty;
     private string? _customDescriptionOverride;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -25,13 +24,12 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
         bool isEnabled,
         int priority,
         int totalCount,
-        IReadOnlyList<HolidayOptionRow>? holidayOptions = null)
+        IEnumerable<HolidayOptionRow>? tierHolidays = null)
     {
         Kind = kind;
         (Title, Description) = GetMetadata(kind);
         _isEnabled = isEnabled;
-        AllHolidayOptions = holidayOptions ?? [];
-        FilteredHolidayOptions = new ObservableCollection<HolidayOptionRow>(AllHolidayOptions);
+        TierHolidays = new ObservableCollection<HolidayOptionRow>(tierHolidays ?? []);
         UpdateOrder(priority - 1, totalCount);
     }
 
@@ -41,23 +39,27 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
 
     public string Description { get; }
 
-    public IReadOnlyList<HolidayOptionRow> AllHolidayOptions { get; }
+    public ObservableCollection<HolidayOptionRow> TierHolidays { get; }
 
-    public ObservableCollection<HolidayOptionRow> FilteredHolidayOptions { get; }
+    public bool IsHolidayTier => Kind is SubtitleKind.ImportantHoliday or SubtitleKind.NormalHoliday;
 
-    public bool HasHolidayOptions => AllHolidayOptions.Count > 0;
+    public Visibility ExpandButtonVisibility => IsHolidayTier ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility ExpandButtonVisibility => HasHolidayOptions ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility SearchBoxVisibility => AllHolidayOptions.Count > 12 ? Visibility.Visible : Visibility.Collapsed;
-
-    public int EnabledHolidayCount => AllHolidayOptions.Count(item => item.IsEnabled);
-
-    public string DescriptionText => _customDescriptionOverride ?? (HasHolidayOptions
-        ? $"{Description}（已选 {EnabledHolidayCount}/{AllHolidayOptions.Count}）"
+    public string DescriptionText => _customDescriptionOverride ?? (IsHolidayTier
+        ? $"{Description}（已选 {TierHolidays.Count} 项）"
         : Description);
 
-    public string HolidaySummaryText => $"已启用 {EnabledHolidayCount} / {AllHolidayOptions.Count} 项";
+    public string TierSummaryText => TierHolidays.Count > 0
+        ? $"共 {TierHolidays.Count} 个节日，拖动或点击箭头调整同日冲突先后"
+        : "当前档位暂无节日";
+
+    public Visibility EmptyTierVisibility => IsHolidayTier && TierHolidays.Count == 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
+    public Visibility NonEmptyTierVisibility => IsHolidayTier && TierHolidays.Count > 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
 
     public bool IsExpanded
     {
@@ -76,26 +78,9 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
         }
     }
 
-    public Visibility ExpandedVisibility => HasHolidayOptions && IsExpanded ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ExpandedVisibility => IsHolidayTier && IsExpanded ? Visibility.Visible : Visibility.Collapsed;
 
     public string ExpandChevronGlyph => IsExpanded ? "\uE70E" : "\uE70D";
-
-    public string SearchText
-    {
-        get => _searchText;
-        set
-        {
-            string next = value ?? string.Empty;
-            if (string.Equals(_searchText, next, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _searchText = next;
-            OnPropertyChanged();
-            ApplyHolidayFilter();
-        }
-    }
 
     public bool IsEnabled
     {
@@ -173,11 +158,34 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
         CanMoveDown = index >= 0 && index < totalCount - 1;
     }
 
-    public void NotifyHolidaySelectionChanged()
+    public void ReplaceTierHolidays(IReadOnlyList<HolidayOptionRow> items)
     {
-        OnPropertyChanged(nameof(EnabledHolidayCount));
+        TierHolidays.Clear();
+        for (int i = 0; i < items.Count; i++)
+        {
+            items[i].UpdateOrder(i, items.Count);
+            TierHolidays.Add(items[i]);
+        }
+
+        NotifyTierHolidaysChanged();
+    }
+
+    public void RefreshTierOrder()
+    {
+        for (int i = 0; i < TierHolidays.Count; i++)
+        {
+            TierHolidays[i].UpdateOrder(i, TierHolidays.Count);
+        }
+
+        NotifyTierHolidaysChanged();
+    }
+
+    public void NotifyTierHolidaysChanged()
+    {
         OnPropertyChanged(nameof(DescriptionText));
-        OnPropertyChanged(nameof(HolidaySummaryText));
+        OnPropertyChanged(nameof(TierSummaryText));
+        OnPropertyChanged(nameof(EmptyTierVisibility));
+        OnPropertyChanged(nameof(NonEmptyTierVisibility));
     }
 
     public void UpdateCustomRuleSummary(int enabledCount, int totalCount)
@@ -188,30 +196,12 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
         OnPropertyChanged(nameof(DescriptionText));
     }
 
-    private void ApplyHolidayFilter()
-    {
-        string keyword = _searchText.Trim();
-        IEnumerable<HolidayOptionRow> matches = string.IsNullOrEmpty(keyword)
-            ? AllHolidayOptions
-            : AllHolidayOptions.Where(item =>
-                item.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                || item.DateHint.Contains(keyword, StringComparison.OrdinalIgnoreCase));
-
-        FilteredHolidayOptions.Clear();
-        foreach (HolidayOptionRow item in matches)
-        {
-            FilteredHolidayOptions.Add(item);
-        }
-    }
-
     private static (string Title, string Description) GetMetadata(SubtitleKind kind) => kind switch
     {
         SubtitleKind.CustomHoliday => ("自定义节日", "你专属的公历或农历节日"),
+        SubtitleKind.ImportantHoliday => ("重要节日", "高优先混编节日，支持组内排序"),
         SubtitleKind.SolarTerm => ("二十四节气", "立春、清明、冬至等节气"),
-        SubtitleKind.LunarHoliday => ("农历节日", "春节、元宵节、端午节、中秋节等"),
-        SubtitleKind.SolarHoliday => ("公历节日", "元旦、劳动节、国庆节及纪念日"),
-        SubtitleKind.WeekHoliday => ("周次节日", "母亲节、父亲节、感恩节等"),
-        SubtitleKind.LunarDate => ("农历日期", "常规农历日，初一显示农历月份"),
+        SubtitleKind.NormalHoliday => ("普通节日", "常规混编节日，支持组内排序"),
         _ => (kind.ToString(), string.Empty)
     };
 

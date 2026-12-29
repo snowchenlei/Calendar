@@ -217,14 +217,29 @@
         public KeyValuePair<string, string> LunarHoliday { get; set; }
 
         /// <summary>
+        /// 中国农历节日简写
+        /// </summary>
+        public string LunarHolidayShortName { get; set; } = string.Empty;
+
+        /// <summary>
         /// 按公历日计算的节日
         /// </summary>
         public KeyValuePair<string, string> SolarHoliday { get; set; }
 
         /// <summary>
+        /// 按公历日计算的节日简写
+        /// </summary>
+        public string SolarHolidayShortName { get; set; } = string.Empty;
+
+        /// <summary>
         /// 按某月第几周第几日计算的节日
         /// </summary>
         public string WeekDayHoliday { get; set; }
+
+        /// <summary>
+        /// 按某月第几周第几日计算的节日简写
+        /// </summary>
+        public string WeekDayHolidayShortName { get; set; } = string.Empty;
 
         /// <summary>
         /// 农历年中第几周

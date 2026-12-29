@@ -19,8 +19,10 @@ namespace Snow.Calendar.Desktop;
 /// </summary>
 public sealed partial class SettingsWindow : Window
 {
-    private const double WindowWidthDip = 700;
-    private const double WindowHeightDip = 580;
+    private const double DefaultWindowWidthDip = 700;
+    private const double DefaultWindowHeightDip = 580;
+    private const double MinWindowWidthDip = 560;
+    private const double MinWindowHeightDip = 440;
 
     private static readonly WeekStartDay[] WeekStartOptions =
     [
@@ -45,7 +47,8 @@ public sealed partial class SettingsWindow : Window
     private readonly IntPtr _hwnd;
     private readonly ObservableCollection<SubtitleSettingRow> _subtitleRows = [];
     private readonly ObservableCollection<CustomHolidayRuleRow> _customHolidayRows = [];
-    private HashSet<SubtitleKind>? _preSearchExpandedKinds;
+    private readonly IReadOnlyList<BuiltInHolidayInfo> _holidayCatalog;
+    private readonly Dictionary<string, BuiltInHolidayInfo> _holidayLookup;
     private CancellationTokenSource? _updateOperationCts;
     private CancellationTokenSource? _holidaySyncCts;
     private AppUpdateInfo? _pendingUpdate;
@@ -54,6 +57,13 @@ public sealed partial class SettingsWindow : Window
     private bool _isHolidaySyncBusy;
     private bool _isSyncingUi = true;
     private bool _isClosed;
+    private bool _isApplyingWindowBounds;
+    private bool _hasPendingSizeSave;
+    private double _lastAppliedScale = 1.0;
+    private int _lastAppliedWidthPx;
+    private int _lastAppliedHeightPx;
+    private int? _lastRestoredWidthDip;
+    private int? _lastRestoredHeightDip;
 
     public SettingsWindow(
         SettingsService settingsService,
@@ -71,6 +81,8 @@ public sealed partial class SettingsWindow : Window
         _holidaySyncService = holidaySyncService;
         _resource = resource;
         _requestAppExit = requestAppExit;
+        _holidayCatalog = BuiltInHolidayCatalog.Build(_resource);
+        _holidayLookup = _holidayCatalog.ToDictionary(info => info.Name, StringComparer.Ordinal);
         InitializeComponent();
 
         SubtitleListView.ItemsSource = _subtitleRows;
@@ -116,12 +128,15 @@ public sealed partial class SettingsWindow : Window
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.IsResizable = false;
-            presenter.IsMaximizable = false;
+            presenter.IsResizable = true;
+            presenter.IsMaximizable = true;
             presenter.IsMinimizable = true;
         }
 
         CenterOnCurrentMonitor();
+
+        AppWindow.Changed += OnAppWindowChanged;
+        AppWindow.Closing += OnAppWindowClosing;
     }
 
     private void CenterOnCurrentMonitor()
@@ -135,15 +150,110 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        int widthPx = (int)Math.Round(WindowWidthDip * scale);
-        int heightPx = (int)Math.Round(WindowHeightDip * scale);
+        UpdateMinimumWindowSize(scale);
+
+        AppSettings settings = _settingsService.Current;
+        double targetWidthDip = settings.SettingsWindowWidth is int savedWidth
+            ? Math.Max(MinWindowWidthDip, savedWidth)
+            : DefaultWindowWidthDip;
+        double targetHeightDip = settings.SettingsWindowHeight is int savedHeight
+            ? Math.Max(MinWindowHeightDip, savedHeight)
+            : DefaultWindowHeightDip;
 
         int workWidth = workArea.Right - workArea.Left;
         int workHeight = workArea.Bottom - workArea.Top;
+
+        int minWidthPx = (int)Math.Round(MinWindowWidthDip * scale);
+        int minHeightPx = (int)Math.Round(MinWindowHeightDip * scale);
+        int widthPx = Math.Clamp((int)Math.Round(targetWidthDip * scale), minWidthPx, Math.Max(minWidthPx, workWidth));
+        int heightPx = Math.Clamp((int)Math.Round(targetHeightDip * scale), minHeightPx, Math.Max(minHeightPx, workHeight));
+
         int x = workArea.Left + Math.Max(0, (workWidth - widthPx) / 2);
         int y = workArea.Top + Math.Max(0, (workHeight - heightPx) / 2);
 
-        AppWindow.MoveAndResize(new RectInt32(x, y, widthPx, heightPx));
+        _isApplyingWindowBounds = true;
+        try
+        {
+            _lastAppliedWidthPx = widthPx;
+            _lastAppliedHeightPx = heightPx;
+            AppWindow.MoveAndResize(new RectInt32(x, y, widthPx, heightPx));
+        }
+        finally
+        {
+            _isApplyingWindowBounds = false;
+        }
+    }
+
+    private void UpdateMinimumWindowSize(double scale)
+    {
+        if (scale <= 0)
+        {
+            return;
+        }
+
+        _lastAppliedScale = scale;
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)Math.Round(MinWindowWidthDip * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Round(MinWindowHeightDip * scale);
+        }
+    }
+
+    private double GetCurrentScale()
+    {
+        uint dpi = NativeMethods.GetDpiForWindow(_hwnd);
+        return (dpi == 0 ? 96u : dpi) / 96.0;
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (_isClosed)
+        {
+            return;
+        }
+
+        double currentScale = GetCurrentScale();
+        if (Math.Abs(currentScale - _lastAppliedScale) > 0.01)
+        {
+            UpdateMinimumWindowSize(currentScale);
+        }
+
+        if (_isApplyingWindowBounds || !args.DidSizeChange)
+        {
+            return;
+        }
+
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+        {
+            SizeInt32 size = AppWindow.Size;
+            if (size.Width > 0 && size.Height > 0
+                && (Math.Abs(size.Width - _lastAppliedWidthPx) > 1 || Math.Abs(size.Height - _lastAppliedHeightPx) > 1))
+            {
+                _lastAppliedWidthPx = size.Width;
+                _lastAppliedHeightPx = size.Height;
+                _lastRestoredWidthDip = Math.Max((int)MinWindowWidthDip, (int)Math.Round(size.Width / currentScale));
+                _lastRestoredHeightDip = Math.Max((int)MinWindowHeightDip, (int)Math.Round(size.Height / currentScale));
+                _hasPendingSizeSave = true;
+            }
+        }
+    }
+
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (!_hasPendingSizeSave || !_lastRestoredWidthDip.HasValue || !_lastRestoredHeightDip.HasValue)
+        {
+            return;
+        }
+
+        int widthDip = _lastRestoredWidthDip.Value;
+        int heightDip = _lastRestoredHeightDip.Value;
+        _hasPendingSizeSave = false;
+
+        _settingsService.Update(s =>
+        {
+            s.SettingsWindowWidth = widthDip;
+            s.SettingsWindowHeight = heightDip;
+        });
     }
 
     private void OnSettingsChanged(AppSettings updatedSettings)
@@ -234,154 +344,114 @@ public sealed partial class SettingsWindow : Window
                 SubtitleSettingRow row = _subtitleRows[i];
                 row.IsEnabled = normalized[i].Enabled;
                 row.UpdateOrder(i, normalized.Count);
-                foreach (HolidayOptionRow option in row.AllHolidayOptions)
+                if (row.IsHolidayTier)
                 {
-                    option.IsEnabled = settings.IsHolidayEnabled(row.Kind, option.Name, option.DefaultEnabled);
+                    row.ReplaceTierHolidays(BuildTierHolidayRows(row.Kind, settings));
                 }
-
-                row.NotifyHolidaySelectionChanged();
             }
 
             UpdateCustomHolidaySummaryInSubtitleRows();
             return;
         }
 
+        HashSet<SubtitleKind> previouslyExpanded = _subtitleRows
+            .Where(row => row.IsExpanded)
+            .Select(row => row.Kind)
+            .ToHashSet();
+
         _subtitleRows.Clear();
         for (int i = 0; i < normalized.Count; i++)
         {
             SubtitleKind kind = normalized[i].Kind;
-            IReadOnlyList<HolidayOptionRow> holidayOptions = BuildHolidayOptions(kind, settings);
-            _subtitleRows.Add(new SubtitleSettingRow(
+            IReadOnlyList<HolidayOptionRow> tierHolidays = kind is SubtitleKind.ImportantHoliday or SubtitleKind.NormalHoliday
+                ? BuildTierHolidayRows(kind, settings)
+                : [];
+            SubtitleSettingRow row = new(
                 kind,
                 normalized[i].Enabled,
                 i + 1,
                 normalized.Count,
-                holidayOptions));
+                tierHolidays);
+            if (previouslyExpanded.Contains(kind))
+            {
+                row.IsExpanded = true;
+            }
+
+            _subtitleRows.Add(row);
         }
 
         UpdateCustomHolidaySummaryInSubtitleRows();
-        UpdateGlobalHolidaySearchResults();
     }
 
-    private IReadOnlyList<HolidayOptionRow> BuildHolidayOptions(SubtitleKind kind, AppSettings settings)
+    private IReadOnlyList<HolidayOptionRow> BuildTierHolidayRows(SubtitleKind tierKind, AppSettings settings)
     {
-        List<HolidayOptionRow> options = [];
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        IReadOnlyList<string> names = tierKind == SubtitleKind.ImportantHoliday
+            ? settings.ImportantHolidays
+            : settings.NormalHolidays;
 
-        switch (kind)
+        List<HolidayOptionRow> rows = new(names.Count);
+        for (int i = 0; i < names.Count; i++)
         {
-            case SubtitleKind.LunarHoliday:
-                foreach (LunarHoliday item in _resource.LunarHoliday)
-                {
-                    string name = item.HolidayName?.Trim() ?? string.Empty;
-                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
-                    {
-                        continue;
-                    }
-
-                    string dateHint = $"农历{item.Month}月{item.Day}日";
-                    options.Add(new HolidayOptionRow(
-                        kind,
-                        name,
-                        dateHint,
-                        item.DefaultEnabled,
-                        settings.IsHolidayEnabled(kind, name, item.DefaultEnabled)));
-                }
-
-                // HolidayHelper 在未命中本地配置时会从 tyme4net 补充传统节日（如除夕）
-                if (seen.Add("除夕"))
-                {
-                    options.Add(new HolidayOptionRow(
-                        kind,
-                        "除夕",
-                        "腊月末",
-                        defaultEnabled: true,
-                        settings.IsHolidayEnabled(kind, "除夕", defaultEnabled: true)));
-                }
-                break;
-
-            case SubtitleKind.SolarHoliday:
-                foreach (SolarHoliday item in _resource.SolarHoliday)
-                {
-                    string name = item.HolidayName?.Trim() ?? string.Empty;
-                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
-                    {
-                        continue;
-                    }
-
-                    string dateHint = $"{item.Month:D2}-{item.Day:D2}";
-                    options.Add(new HolidayOptionRow(
-                        kind,
-                        name,
-                        dateHint,
-                        item.DefaultEnabled,
-                        settings.IsHolidayEnabled(kind, name, item.DefaultEnabled)));
-                }
-                break;
-
-            case SubtitleKind.WeekHoliday:
-                foreach (WeekHoliday item in _resource.WeekHoliday)
-                {
-                    string name = item.HolidayName?.Trim() ?? string.Empty;
-                    if (string.IsNullOrEmpty(name) || !seen.Add(name))
-                    {
-                        continue;
-                    }
-
-                    string weekdayLabel = item.WeekDay switch
-                    {
-                        1 => "周日",
-                        2 => "周一",
-                        3 => "周二",
-                        4 => "周三",
-                        5 => "周四",
-                        6 => "周五",
-                        7 => "周六",
-                        _ => $"周{item.WeekDay}"
-                    };
-                    string dateHint = $"{item.Month}月第{item.WeekAtMonth}个{weekdayLabel}";
-                    options.Add(new HolidayOptionRow(
-                        kind,
-                        name,
-                        dateHint,
-                        item.DefaultEnabled,
-                        settings.IsHolidayEnabled(kind, name, item.DefaultEnabled)));
-                }
-                break;
+            string name = names[i];
+            if (_holidayLookup.TryGetValue(name, out BuiltInHolidayInfo? info))
+            {
+                rows.Add(new HolidayOptionRow(
+                    tierKind,
+                    info.Name,
+                    info.DateHint,
+                    info.FilterTagLabel,
+                    i,
+                    names.Count));
+            }
+            else
+            {
+                rows.Add(new HolidayOptionRow(
+                    tierKind,
+                    name,
+                    string.Empty,
+                    string.Empty,
+                    i,
+                    names.Count));
+            }
         }
 
-        return options;
+        return rows;
     }
 
-    private void CommitHolidayOverride(SubtitleKind kind, string holidayName, bool isEnabled)
+    private void CommitTierHolidayOrder(SubtitleSettingRow row)
     {
+        List<string> orderedNames = row.TierHolidays.Select(item => item.Name).ToList();
         _settingsService.Update(s =>
         {
-            if (!s.HolidayOverrides.TryGetValue(kind, out Dictionary<string, bool>? categoryOverrides))
+            if (row.Kind == SubtitleKind.ImportantHoliday)
             {
-                categoryOverrides = new Dictionary<string, bool>(StringComparer.Ordinal);
-                s.HolidayOverrides[kind] = categoryOverrides;
+                s.ImportantHolidays = orderedNames;
             }
-
-            categoryOverrides[holidayName] = isEnabled;
+            else if (row.Kind == SubtitleKind.NormalHoliday)
+            {
+                s.NormalHolidays = orderedNames;
+            }
         });
     }
 
-    private void CommitCategoryHolidayOverrides(SubtitleKind kind, IEnumerable<HolidayOptionRow> options)
+    private void MoveTierHolidayRow(HolidayOptionRow option, int delta)
     {
-        _settingsService.Update(s =>
+        SubtitleSettingRow? parentRow = _subtitleRows.FirstOrDefault(r => r.Kind == option.TierKind);
+        if (parentRow is null)
         {
-            if (!s.HolidayOverrides.TryGetValue(kind, out Dictionary<string, bool>? categoryOverrides))
-            {
-                categoryOverrides = new Dictionary<string, bool>(StringComparer.Ordinal);
-                s.HolidayOverrides[kind] = categoryOverrides;
-            }
+            return;
+        }
 
-            foreach (HolidayOptionRow option in options)
-            {
-                categoryOverrides[option.Name] = option.IsEnabled;
-            }
-        });
+        int currentIndex = parentRow.TierHolidays.IndexOf(option);
+        int targetIndex = currentIndex + delta;
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= parentRow.TierHolidays.Count)
+        {
+            return;
+        }
+
+        parentRow.TierHolidays.Move(currentIndex, targetIndex);
+        parentRow.RefreshTierOrder();
+        CommitTierHolidayOrder(parentRow);
     }
 
     private void RefreshSubtitleRowOrder()
@@ -445,100 +515,9 @@ public sealed partial class SettingsWindow : Window
             : Visibility.Collapsed;
     }
 
-    private void OnGlobalHolidaySearchTextChanged(object sender, TextChangedEventArgs e)
-    {
-        UpdateGlobalHolidaySearchResults();
-    }
-
-    private void OnClearGlobalHolidaySearchClick(object sender, RoutedEventArgs e)
-    {
-        GlobalHolidaySearchBox.Text = string.Empty;
-    }
-
-    private void UpdateGlobalHolidaySearchResults()
-    {
-        if (GlobalHolidaySearchBox is null
-            || SubtitleListView is null
-            || ClearGlobalSearchButton is null
-            || GlobalHolidaySearchCountText is null)
-        {
-            return;
-        }
-
-        string keyword = GlobalHolidaySearchBox.Text.Trim();
-        bool hasQuery = !string.IsNullOrEmpty(keyword);
-
-        ClearGlobalSearchButton.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
-        GlobalHolidaySearchCountText.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
-
-        if (!hasQuery)
-        {
-            foreach (SubtitleSettingRow row in _subtitleRows)
-            {
-                if (row.HasHolidayOptions)
-                {
-                    row.SearchText = string.Empty;
-                }
-
-                if (_preSearchExpandedKinds is not null)
-                {
-                    row.IsExpanded = _preSearchExpandedKinds.Contains(row.Kind);
-                }
-            }
-
-            _preSearchExpandedKinds = null;
-            return;
-        }
-
-        _preSearchExpandedKinds ??= _subtitleRows
-            .Where(row => row.IsExpanded)
-            .Select(row => row.Kind)
-            .ToHashSet();
-
-        SubtitleSettingRow? firstMatchedRow = null;
-        int totalMatches = 0;
-
-        foreach (SubtitleSettingRow row in _subtitleRows)
-        {
-            if (!row.HasHolidayOptions)
-            {
-                row.IsExpanded = false;
-                continue;
-            }
-
-            row.SearchText = keyword;
-            int matchCount = row.FilteredHolidayOptions.Count;
-            bool hasMatch = matchCount > 0;
-            row.IsExpanded = hasMatch;
-
-            if (hasMatch)
-            {
-                totalMatches += matchCount;
-                firstMatchedRow ??= row;
-            }
-        }
-
-        GlobalHolidaySearchCountText.Text = totalMatches > 0
-            ? $"已展开匹配分类，共找到 {totalMatches} 个节日"
-            : $"未找到与“{keyword}”匹配的节日";
-
-        if (firstMatchedRow is not null)
-        {
-            SubtitleListView.UpdateLayout();
-            if (SubtitleListView.ContainerFromItem(firstMatchedRow) is UIElement container)
-            {
-                container.StartBringIntoView(new BringIntoViewOptions
-                {
-                    AnimationDesired = true,
-                    VerticalAlignmentRatio = 0.0
-                });
-            }
-        }
-    }
-
     private void OnToggleHolidayExpandClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: SubtitleSettingRow row } || !row.HasHolidayOptions)
+        if (sender is not FrameworkElement { Tag: SubtitleSettingRow row } || !row.IsHolidayTier)
         {
             return;
         }
@@ -546,49 +525,366 @@ public sealed partial class SettingsWindow : Window
         row.IsExpanded = !row.IsExpanded;
     }
 
-    private void OnHolidayOptionCheckBoxClick(object sender, RoutedEventArgs e)
+    private void OnMoveTierHolidayUpClick(object sender, RoutedEventArgs e)
     {
-        if (_isSyncingUi || sender is not CheckBox { Tag: HolidayOptionRow option } checkBox)
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: HolidayOptionRow option })
         {
             return;
         }
 
-        option.IsEnabled = checkBox.IsChecked == true;
-        SubtitleSettingRow? parentRow = _subtitleRows.FirstOrDefault(r => r.Kind == option.CategoryKind);
-        parentRow?.NotifyHolidaySelectionChanged();
-        CommitHolidayOverride(option.CategoryKind, option.Name, option.IsEnabled);
+        MoveTierHolidayRow(option, -1);
     }
 
-    private void OnSelectAllHolidaysClick(object sender, RoutedEventArgs e)
+    private void OnMoveTierHolidayDownClick(object sender, RoutedEventArgs e)
     {
-        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row })
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: HolidayOptionRow option })
         {
             return;
         }
 
-        foreach (HolidayOptionRow option in row.AllHolidayOptions)
-        {
-            option.IsEnabled = true;
-        }
-
-        row.NotifyHolidaySelectionChanged();
-        CommitCategoryHolidayOverrides(row.Kind, row.AllHolidayOptions);
+        MoveTierHolidayRow(option, 1);
     }
 
-    private void OnClearAllHolidaysClick(object sender, RoutedEventArgs e)
+    private void OnTierHolidayDragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
-        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row })
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: SubtitleSettingRow row } || !row.IsHolidayTier)
         {
             return;
         }
 
-        foreach (HolidayOptionRow option in row.AllHolidayOptions)
+        row.RefreshTierOrder();
+        CommitTierHolidayOrder(row);
+    }
+
+    private void OnSwitchHolidayTierClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: HolidayOptionRow option })
         {
-            option.IsEnabled = false;
+            return;
         }
 
-        row.NotifyHolidaySelectionChanged();
-        CommitCategoryHolidayOverrides(row.Kind, row.AllHolidayOptions);
+        HolidayTier targetTier = option.TierKind == SubtitleKind.ImportantHoliday
+            ? HolidayTier.Normal
+            : HolidayTier.Important;
+
+        _settingsService.Update(s => s.SetHolidayTier(option.Name, targetTier));
+    }
+
+    private void OnRemoveTierHolidayClick(object sender, RoutedEventArgs e)
+    {
+        if (_isSyncingUi || sender is not FrameworkElement { Tag: HolidayOptionRow option })
+        {
+            return;
+        }
+
+        _settingsService.Update(s => s.SetHolidayTier(option.Name, HolidayTier.Hidden));
+    }
+
+    private async void OnManageHolidaysClick(object sender, RoutedEventArgs e)
+    {
+        await ShowManageHolidaysDialogAsync();
+    }
+
+    private async Task ShowManageHolidaysDialogAsync()
+    {
+        if (RootGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        AppSettings snapshot = _settingsService.Current;
+        List<string> workingImportant = [.. snapshot.ImportantHolidays];
+        List<string> workingNormal = [.. snapshot.NormalHolidays];
+
+        HolidayTier GetWorkingTier(string name)
+        {
+            if (workingImportant.Contains(name, StringComparer.Ordinal))
+            {
+                return HolidayTier.Important;
+            }
+
+            if (workingNormal.Contains(name, StringComparer.Ordinal))
+            {
+                return HolidayTier.Normal;
+            }
+
+            return HolidayTier.Hidden;
+        }
+
+        void SetWorkingTier(string name, HolidayTier tier)
+        {
+            workingImportant.RemoveAll(item => string.Equals(item, name, StringComparison.Ordinal));
+            workingNormal.RemoveAll(item => string.Equals(item, name, StringComparison.Ordinal));
+            switch (tier)
+            {
+                case HolidayTier.Important:
+                    workingImportant.Add(name);
+                    break;
+                case HolidayTier.Normal:
+                    workingNormal.Add(name);
+                    break;
+            }
+        }
+
+        string activeFilter = "All";
+
+        TextBox searchBox = new()
+        {
+            PlaceholderText = "搜索节日名称、日期或标签（如：春节、圣诞、母亲节）...",
+            FontSize = 12.5
+        };
+
+        TextBlock summaryText = new()
+        {
+            FontSize = 12,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+        };
+
+        StackPanel listPanel = new() { Spacing = 4 };
+        ScrollViewer scrollViewer = new()
+        {
+            Height = 300,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = listPanel
+        };
+
+        List<(string Key, string Label)> filterDefs =
+        [
+            ("All", "全部"),
+            ("Enabled", "已启用"),
+            ("Traditional", "传统"),
+            ("Domestic", "国内"),
+            ("Western", "西方"),
+            ("Theme", "主题日")
+        ];
+
+        List<ToggleButton> filterButtons = [];
+        StackPanel filterBar = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6
+        };
+
+        void UpdateSummary()
+        {
+            summaryText.Text = $"已启用：重要节日 {workingImportant.Count} 项 · 普通节日 {workingNormal.Count} 项（共 {_holidayCatalog.Count} 项）";
+        }
+
+        void RebuildHolidayList()
+        {
+            string keyword = searchBox.Text.Trim();
+            listPanel.Children.Clear();
+
+            IEnumerable<BuiltInHolidayInfo> filtered = _holidayCatalog.Where(info =>
+            {
+                bool matchesFilter = activeFilter switch
+                {
+                    "Enabled" => GetWorkingTier(info.Name) != HolidayTier.Hidden,
+                    "Traditional" => info.FilterTag == HolidayFilterTag.Traditional,
+                    "Domestic" => info.FilterTag == HolidayFilterTag.Domestic,
+                    "Western" => info.FilterTag == HolidayFilterTag.Western,
+                    "Theme" => info.FilterTag == HolidayFilterTag.Theme,
+                    _ => true
+                };
+
+                if (!matchesFilter)
+                {
+                    return false;
+                }
+
+                if (string.IsNullOrEmpty(keyword))
+                {
+                    return true;
+                }
+
+                return info.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    || info.DateHint.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                    || info.FilterTagLabel.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+            });
+
+            int renderedCount = 0;
+            foreach (BuiltInHolidayInfo info in filtered)
+            {
+                renderedCount++;
+                HolidayTier currentTier = GetWorkingTier(info.Name);
+
+                Grid rowGrid = new() { ColumnSpacing = 10 };
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                StackPanel infoStack = new()
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Spacing = 1
+                };
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = info.Name,
+                    FontSize = 13,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = $"{info.FilterTagLabel} · {info.DateHint}",
+                    FontSize = 11,
+                    Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"]
+                });
+                Grid.SetColumn(infoStack, 0);
+                rowGrid.Children.Add(infoStack);
+
+                ToggleButton hiddenBtn = new()
+                {
+                    Content = "不显示",
+                    FontSize = 11.5,
+                    Padding = new Thickness(8, 3, 8, 3),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(4),
+                    IsChecked = currentTier == HolidayTier.Hidden
+                };
+                ToggleButton normalBtn = new()
+                {
+                    Content = "普通",
+                    FontSize = 11.5,
+                    Padding = new Thickness(8, 3, 8, 3),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(4),
+                    IsChecked = currentTier == HolidayTier.Normal
+                };
+                ToggleButton importantBtn = new()
+                {
+                    Content = "重要",
+                    FontSize = 11.5,
+                    Padding = new Thickness(8, 3, 8, 3),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(4),
+                    IsChecked = currentTier == HolidayTier.Important
+                };
+
+                void ApplyTierSelection(HolidayTier nextTier)
+                {
+                    SetWorkingTier(info.Name, nextTier);
+                    hiddenBtn.IsChecked = nextTier == HolidayTier.Hidden;
+                    normalBtn.IsChecked = nextTier == HolidayTier.Normal;
+                    importantBtn.IsChecked = nextTier == HolidayTier.Important;
+                    UpdateSummary();
+                    if (activeFilter == "Enabled" && nextTier == HolidayTier.Hidden)
+                    {
+                        RebuildHolidayList();
+                    }
+                }
+
+                hiddenBtn.Click += (_, _) => ApplyTierSelection(HolidayTier.Hidden);
+                normalBtn.Click += (_, _) => ApplyTierSelection(HolidayTier.Normal);
+                importantBtn.Click += (_, _) => ApplyTierSelection(HolidayTier.Important);
+
+                StackPanel segmentedStack = new()
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 2
+                };
+                segmentedStack.Children.Add(hiddenBtn);
+                segmentedStack.Children.Add(normalBtn);
+                segmentedStack.Children.Add(importantBtn);
+
+                Border segmentedBorder = new()
+                {
+                    Padding = new Thickness(2),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Background = (Brush)Application.Current.Resources["ControlFillColorDefaultBrush"],
+                    BorderBrush = (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"],
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Child = segmentedStack
+                };
+                Grid.SetColumn(segmentedBorder, 1);
+                rowGrid.Children.Add(segmentedBorder);
+
+                Border rowBorder = new()
+                {
+                    Padding = new Thickness(10, 6, 10, 6),
+                    Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+                    BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(6),
+                    Child = rowGrid
+                };
+                listPanel.Children.Add(rowBorder);
+            }
+
+            if (renderedCount == 0)
+            {
+                listPanel.Children.Add(new TextBlock
+                {
+                    Text = "没有找到匹配的节日",
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 28, 0, 0),
+                    FontSize = 12.5,
+                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                });
+            }
+        }
+
+        foreach ((string key, string label) in filterDefs)
+        {
+            ToggleButton btn = new()
+            {
+                Content = label,
+                FontSize = 12,
+                Padding = new Thickness(10, 4, 10, 4),
+                CornerRadius = new CornerRadius(14),
+                IsChecked = key == activeFilter,
+                Tag = key
+            };
+            btn.Click += (_, _) =>
+            {
+                activeFilter = key;
+                foreach (ToggleButton other in filterButtons)
+                {
+                    other.IsChecked = string.Equals(other.Tag as string, key, StringComparison.Ordinal);
+                }
+
+                RebuildHolidayList();
+            };
+            filterButtons.Add(btn);
+            filterBar.Children.Add(btn);
+        }
+
+        searchBox.TextChanged += (_, _) => RebuildHolidayList();
+
+        UpdateSummary();
+        RebuildHolidayList();
+
+        StackPanel dialogContent = new()
+        {
+            Spacing = 10,
+            MinWidth = 460
+        };
+        dialogContent.Children.Add(searchBox);
+        dialogContent.Children.Add(filterBar);
+        dialogContent.Children.Add(summaryText);
+        dialogContent.Children.Add(scrollViewer);
+
+        ContentDialog dialog = new()
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            RequestedTheme = RootGrid.RequestedTheme,
+            Title = "管理内置节日",
+            Content = dialogContent,
+            PrimaryButtonText = "保存",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary
+        };
+
+        ContentDialogResult result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            _settingsService.Update(s =>
+            {
+                s.ImportantHolidays = workingImportant;
+                s.NormalHolidays = workingNormal;
+            });
+        }
     }
 
     private void OnSubtitleCheckBoxClick(object sender, RoutedEventArgs e)
@@ -1220,7 +1516,16 @@ public sealed partial class SettingsWindow : Window
 
     private void OnResetButtonClick(object sender, RoutedEventArgs e)
     {
+        _hasPendingSizeSave = false;
+        _lastRestoredWidthDip = null;
+        _lastRestoredHeightDip = null;
         _settingsService.ResetToDefaults();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        CenterOnCurrentMonitor();
     }
 
     private void OnCustomHolidayRulesChanged()
@@ -1554,6 +1859,8 @@ public sealed partial class SettingsWindow : Window
         _holidaySyncCts?.Cancel();
         _holidaySyncCts?.Dispose();
         _holidaySyncCts = null;
+        AppWindow.Changed -= OnAppWindowChanged;
+        AppWindow.Closing -= OnAppWindowClosing;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _customHolidayService.RulesChanged -= OnCustomHolidayRulesChanged;
         _updateService.UpdateStateChanged -= OnUpdateStateChanged;

@@ -34,9 +34,6 @@ public sealed class OfflineResource : Resource
     private readonly Lazy<SolarHoliday[]> _solarHolidays;
     private readonly Lazy<LunarHoliday[]> _lunarHolidays;
     private readonly Lazy<WeekHoliday[]> _weekHolidays;
-    private readonly Lazy<Dictionary<string, bool>> _solarDefaultEnabled;
-    private readonly Lazy<Dictionary<string, bool>> _lunarDefaultEnabled;
-    private readonly Lazy<Dictionary<string, bool>> _weekDefaultEnabled;
 
     /// <summary>
     /// 法定放假日或调休补班日配置在运行时完成热更新后触发。
@@ -73,13 +70,6 @@ public sealed class OfflineResource : Resource
             LoadStatic<LunarHoliday[]>("lunarHoliday.json") ?? []);
         _weekHolidays = new Lazy<WeekHoliday[]>(() =>
             LoadStatic<WeekHoliday[]>("weekHoliday.json") ?? []);
-
-        _solarDefaultEnabled = new Lazy<Dictionary<string, bool>>(() =>
-            BuildDefaultEnabledMap(_solarHolidays.Value, item => item.HolidayName, item => item.DefaultEnabled));
-        _lunarDefaultEnabled = new Lazy<Dictionary<string, bool>>(() =>
-            BuildDefaultEnabledMap(_lunarHolidays.Value, item => item.HolidayName, item => item.DefaultEnabled));
-        _weekDefaultEnabled = new Lazy<Dictionary<string, bool>>(() =>
-            BuildDefaultEnabledMap(_weekHolidays.Value, item => item.HolidayName, item => item.DefaultEnabled));
     }
 
     public string CacheConfigDirectory => _cacheConfigDirectory;
@@ -95,54 +85,6 @@ public sealed class OfflineResource : Resource
     public override LunarHoliday[] LunarHoliday => _lunarHolidays.Value;
 
     public override WeekHoliday[] WeekHoliday => _weekHolidays.Value;
-
-    /// <summary>
-    /// 查询文化节日在系统配置中的默认显示状态；未在配置中显式声明的节日（如内置兜底的除夕）默认显示。
-    /// </summary>
-    public bool IsHolidayDefaultEnabled(SubtitleKind kind, string? holidayName)
-    {
-        if (string.IsNullOrWhiteSpace(holidayName))
-        {
-            return false;
-        }
-
-        string trimmed = holidayName.Trim();
-        Dictionary<string, bool>? map = kind switch
-        {
-            SubtitleKind.SolarHoliday => _solarDefaultEnabled.Value,
-            SubtitleKind.LunarHoliday => _lunarDefaultEnabled.Value,
-            SubtitleKind.WeekHoliday => _weekDefaultEnabled.Value,
-            _ => null
-        };
-
-        if (map is not null && map.TryGetValue(trimmed, out bool defaultEnabled))
-        {
-            return defaultEnabled;
-        }
-
-        return true;
-    }
-
-    private static Dictionary<string, bool> BuildDefaultEnabledMap<T>(
-        IEnumerable<T> items,
-        Func<T, string?> nameSelector,
-        Func<T, bool> defaultEnabledSelector)
-    {
-        Dictionary<string, bool> map = new(StringComparer.Ordinal);
-        foreach (T item in items)
-        {
-            string? rawName = nameSelector(item);
-            if (string.IsNullOrWhiteSpace(rawName))
-            {
-                continue;
-            }
-
-            string name = rawName.Trim();
-            map.TryAdd(name, defaultEnabledSelector(item));
-        }
-
-        return map;
-    }
 
     public bool IsCacheActive(string fileName)
     {

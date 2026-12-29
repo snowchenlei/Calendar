@@ -4,6 +4,7 @@
     "Day": 1,
     "Recess": 1,
     "HolidayName": "元旦",
+    "ShortName": "元旦",
     "HolidayAll": "元旦",
     "DefaultEnabled": true
   },
@@ -12,6 +13,7 @@
     "Day": 4,
     "Recess": 0,
     "HolidayName": "黑人日",
+    "ShortName": "黑人日",
     "HolidayAll": "黑人日",
     "DefaultEnabled": false
   },
@@ -20,6 +22,7 @@
     "Day": 25,
     "Recess": 0,
     "HolidayName": "国际麻风节",
+    "ShortName": "麻风节",
     "HolidayAll": "国际麻风节",
     "DefaultEnabled": false
   },
@@ -28,6 +31,7 @@
     "Day": 2,
     "Recess": 0,
     "HolidayName": "世界湿地日",
+    "ShortName": "湿地日",
     "HolidayAll": "世界湿地日",
     "DefaultEnabled": false
   },
@@ -36,6 +40,7 @@
     "Day": 7,
     "Recess": 0,
     "HolidayName": "国际声援南非日",
+    "ShortName": "声援南非",
     "HolidayAll": "国际声援南非日",
     "DefaultEnabled": false
   },
@@ -44,6 +49,7 @@
     "Day": 10,
     "Recess": 0,
     "HolidayName": "国际气象节",
+    "ShortName": "气象节",
     "HolidayAll": "国际气象节",
     "DefaultEnabled": false
   },
@@ -52,6 +58,7 @@
     "Day": 14,
     "Recess": 0,
     "HolidayName": "情人节",
+    "ShortName": "情人节",
     "HolidayAll": "情人节",
     "DefaultEnabled": true
   },
@@ -60,6 +67,7 @@
     "Day": 24,
     "Recess": 0,
     "HolidayName": "第三世界青年日",
+    "ShortName": "世界青年",
     "HolidayAll": "第三世界青年日",
     "DefaultEnabled": false
   },
@@ -68,6 +76,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "国际海豹日",
+    "ShortName": "海豹日",
     "HolidayAll": "国际海豹日",
     "DefaultEnabled": false
   },
@@ -76,6 +85,7 @@
     "Day": 3,
     "Recess": 0,
     "HolidayName": "全国爱耳日",
+    "ShortName": "爱耳日",
     "HolidayAll": "全国爱耳日",
     "DefaultEnabled": false
   },
@@ -84,6 +94,7 @@
     "Day": 5,
     "Recess": 0,
     "HolidayName": "学雷锋日",
+    "ShortName": "学雷锋日",
     "HolidayAll": "学雷锋日",
     "DefaultEnabled": false
   },
@@ -92,6 +103,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "三八妇女节",
+    "ShortName": "妇女节",
     "HolidayAll": "三八妇女节",
     "DefaultEnabled": true
   },
@@ -100,6 +112,7 @@
     "Day": 12,
     "Recess": 0,
     "HolidayName": "植树节",
+    "ShortName": "植树节",
     "HolidayAll": "植树节",
     "DefaultEnabled": true
   },
@@ -108,6 +121,7 @@
     "Day": 14,
     "Recess": 0,
     "HolidayName": "白色情人节",
+    "ShortName": "白情人节",
     "HolidayAll": "白色情人节",
     "DefaultEnabled": false
   },
@@ -116,6 +130,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "消费者权益日",
+    "ShortName": "消费者日",
     "HolidayAll": "消费者权益日",
     "DefaultEnabled": true
   },
@@ -124,6 +139,7 @@
     "Day": 17,
     "Recess": 0,
     "HolidayName": "国际航海日",
+    "ShortName": "航海日",
     "HolidayAll": "国际航海日",
     "DefaultEnabled": false
   },
@@ -132,6 +148,7 @@
     "Day": 20,
     "Recess": 0,
     "HolidayName": "世界无肉日",
+    "ShortName": "无肉日",
     "HolidayAll": "世界无肉日",
     "DefaultEnabled": false
   },
@@ -140,6 +157,7 @@
     "Day": 21,
     "Recess": 0,
     "HolidayName": "世界睡眠日",
+    "ShortName": "睡眠日",
     "HolidayAll": "世界睡眠日",
     "DefaultEnabled": false
   },
@@ -148,6 +166,7 @@
     "Day": 22,
     "Recess": 0,
     "HolidayName": "世界水日",
+    "ShortName": "世界水日",
     "HolidayAll": "世界水日",
     "DefaultEnabled": false
   },
@@ -156,6 +175,7 @@
     "Day": 23,
     "Recess": 0,
     "HolidayName": "世界气象日",
+    "ShortName": "气象日",
     "HolidayAll": "世界气象日",
     "DefaultEnabled": false
   },
@@ -164,6 +184,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "愚人节",
+    "ShortName": "愚人节",
     "HolidayAll": "愚人节",
     "DefaultEnabled": true
   },
@@ -172,6 +193,7 @@
     "Day": 2,
     "Recess": 0,
     "HolidayName": "国际儿童图书日",
+    "ShortName": "儿童图书",
     "HolidayAll": "国际儿童图书日",
     "DefaultEnabled": false
   },
@@ -180,6 +202,7 @@
     "Day": 7,
     "Recess": 0,
     "HolidayName": "世界卫生日",
+    "ShortName": "卫生日",
     "HolidayAll": "世界卫生日",
     "DefaultEnabled": false
   },
@@ -188,6 +211,7 @@
     "Day": 11,
     "Recess": 0,
     "HolidayName": "世界帕金森病日",
+    "ShortName": "帕金森日",
     "HolidayAll": "世界帕金森病日",
     "DefaultEnabled": false
   },
@@ -196,6 +220,7 @@
     "Day": 22,
     "Recess": 0,
     "HolidayName": "世界地球日",
+    "ShortName": "地球日",
     "HolidayAll": "世界地球日",
     "DefaultEnabled": false
   },
@@ -204,6 +229,7 @@
     "Day": 23,
     "Recess": 0,
     "HolidayName": "世界读书日",
+    "ShortName": "读书日",
     "HolidayAll": "世界读书日",
     "DefaultEnabled": false
   },
@@ -212,6 +238,7 @@
     "Day": 26,
     "Recess": 0,
     "HolidayName": "世界知识产权日",
+    "ShortName": "知识产权",
     "HolidayAll": "世界知识产权日",
     "DefaultEnabled": false
   },
@@ -220,6 +247,7 @@
     "Day": 30,
     "Recess": 0,
     "HolidayName": "全国交通安全反思日",
+    "ShortName": "交通反思",
     "HolidayAll": "全国交通安全反思日",
     "DefaultEnabled": false
   },
@@ -228,6 +256,7 @@
     "Day": 1,
     "Recess": 1,
     "HolidayName": "五一国际劳动节",
+    "ShortName": "劳动节",
     "HolidayAll": "五一国际劳动节",
     "DefaultEnabled": true
   },
@@ -236,6 +265,7 @@
     "Day": 4,
     "Recess": 0,
     "HolidayName": "五四青年节",
+    "ShortName": "青年节",
     "HolidayAll": "五四青年节",
     "DefaultEnabled": true
   },
@@ -244,6 +274,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "世界红十字日",
+    "ShortName": "红十字日",
     "HolidayAll": "世界红十字日 世界微笑日",
     "DefaultEnabled": false
   },
@@ -252,6 +283,7 @@
     "Day": 12,
     "Recess": 0,
     "HolidayName": "国际护士节",
+    "ShortName": "护士节",
     "HolidayAll": "国际护士节",
     "DefaultEnabled": false
   },
@@ -260,6 +292,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "国际家庭日",
+    "ShortName": "家庭日",
     "HolidayAll": "国际家庭日",
     "DefaultEnabled": false
   },
@@ -268,6 +301,7 @@
     "Day": 17,
     "Recess": 0,
     "HolidayName": "世界电信日",
+    "ShortName": "电信日",
     "HolidayAll": "世界电信日",
     "DefaultEnabled": false
   },
@@ -276,6 +310,7 @@
     "Day": 18,
     "Recess": 0,
     "HolidayName": "国际博物馆日",
+    "ShortName": "博物馆日",
     "HolidayAll": "国际博物馆日",
     "DefaultEnabled": false
   },
@@ -284,6 +319,7 @@
     "Day": 30,
     "Recess": 0,
     "HolidayName": "五卅运动纪念日",
+    "ShortName": "五卅纪念",
     "HolidayAll": "五卅运动纪念日",
     "DefaultEnabled": false
   },
@@ -292,6 +328,7 @@
     "Day": 31,
     "Recess": 0,
     "HolidayName": "世界无烟日",
+    "ShortName": "无烟日",
     "HolidayAll": "世界无烟日",
     "DefaultEnabled": false
   },
@@ -300,6 +337,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "国际儿童节",
+    "ShortName": "儿童节",
     "HolidayAll": "国际儿童节",
     "DefaultEnabled": true
   },
@@ -308,6 +346,7 @@
     "Day": 5,
     "Recess": 0,
     "HolidayName": "世界环境日",
+    "ShortName": "环境日",
     "HolidayAll": "世界环境日",
     "DefaultEnabled": false
   },
@@ -316,6 +355,7 @@
     "Day": 6,
     "Recess": 0,
     "HolidayName": "全国爱眼日",
+    "ShortName": "爱眼日",
     "HolidayAll": "全国爱眼日",
     "DefaultEnabled": false
   },
@@ -324,6 +364,7 @@
     "Day": 11,
     "Recess": 0,
     "HolidayName": "中国人口日",
+    "ShortName": "人口日",
     "HolidayAll": "中国人口日",
     "DefaultEnabled": false
   },
@@ -332,6 +373,7 @@
     "Day": 20,
     "Recess": 0,
     "HolidayName": "世界难民日",
+    "ShortName": "难民日",
     "HolidayAll": "世界难民日",
     "DefaultEnabled": false
   },
@@ -340,6 +382,7 @@
     "Day": 22,
     "Recess": 0,
     "HolidayName": "中国儿童慈善活动日",
+    "ShortName": "儿童慈善",
     "HolidayAll": "中国儿童慈善活动日",
     "DefaultEnabled": false
   },
@@ -348,6 +391,7 @@
     "Day": 23,
     "Recess": 0,
     "HolidayName": "国际奥林匹克日",
+    "ShortName": "奥林匹克",
     "HolidayAll": "国际奥林匹克日",
     "DefaultEnabled": false
   },
@@ -356,6 +400,7 @@
     "Day": 25,
     "Recess": 0,
     "HolidayName": "全国土地日",
+    "ShortName": "土地日",
     "HolidayAll": "全国土地日",
     "DefaultEnabled": false
   },
@@ -364,6 +409,7 @@
     "Day": 26,
     "Recess": 0,
     "HolidayName": "国际禁毒日",
+    "ShortName": "禁毒日",
     "HolidayAll": "国际禁毒日",
     "DefaultEnabled": false
   },
@@ -372,6 +418,7 @@
     "Day": 30,
     "Recess": 0,
     "HolidayName": "世界青年联欢节",
+    "ShortName": "青年联欢",
     "HolidayAll": "世界青年联欢节",
     "DefaultEnabled": false
   },
@@ -380,6 +427,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "建党节",
+    "ShortName": "建党节",
     "HolidayAll": "建党节 香港回归纪念",
     "DefaultEnabled": true
   },
@@ -388,6 +436,7 @@
     "Day": 2,
     "Recess": 0,
     "HolidayName": "国际体育记者日",
+    "ShortName": "体育记者",
     "HolidayAll": "国际体育记者日",
     "DefaultEnabled": false
   },
@@ -396,6 +445,7 @@
     "Day": 6,
     "Recess": 0,
     "HolidayName": "国际接吻日",
+    "ShortName": "接吻日",
     "HolidayAll": "国际接吻日",
     "DefaultEnabled": false
   },
@@ -404,6 +454,7 @@
     "Day": 11,
     "Recess": 0,
     "HolidayName": "世界人口日",
+    "ShortName": "人口日",
     "HolidayAll": "世界人口日",
     "DefaultEnabled": false
   },
@@ -412,6 +463,7 @@
     "Day": 30,
     "Recess": 0,
     "HolidayName": "非洲妇女日",
+    "ShortName": "非洲妇女",
     "HolidayAll": "非洲妇女日",
     "DefaultEnabled": false
   },
@@ -420,6 +472,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "建军节",
+    "ShortName": "建军节",
     "HolidayAll": "建军节",
     "DefaultEnabled": true
   },
@@ -428,6 +481,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "中国男子节",
+    "ShortName": "男子节",
     "HolidayAll": "中国男子节",
     "DefaultEnabled": false
   },
@@ -436,6 +490,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "日本宣布无条件投降",
+    "ShortName": "日本投降",
     "HolidayAll": "日本宣布无条件投降",
     "DefaultEnabled": false
   },
@@ -444,6 +499,7 @@
     "Day": 3,
     "Recess": 0,
     "HolidayName": "中国人民抗日战争胜利纪念日",
+    "ShortName": "抗战胜利",
     "HolidayAll": "中国人民抗日战争胜利纪念日",
     "DefaultEnabled": true
   },
@@ -452,6 +508,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "国际扫盲日",
+    "ShortName": "扫盲日",
     "HolidayAll": "国际扫盲日",
     "DefaultEnabled": false
   },
@@ -460,6 +517,7 @@
     "Day": 9,
     "Recess": 0,
     "HolidayName": "毛主席逝世纪念日",
+    "ShortName": "毛主席逝",
     "HolidayAll": "毛主席逝世纪念日",
     "DefaultEnabled": false
   },
@@ -468,6 +526,7 @@
     "Day": 10,
     "Recess": 0,
     "HolidayName": "教师节",
+    "ShortName": "教师节",
     "HolidayAll": "教师节",
     "DefaultEnabled": true
   },
@@ -476,6 +535,7 @@
     "Day": 16,
     "Recess": 0,
     "HolidayName": "国际臭氧层保护日",
+    "ShortName": "臭氧层日",
     "HolidayAll": "国际臭氧层保护日",
     "DefaultEnabled": false
   },
@@ -484,6 +544,7 @@
     "Day": 18,
     "Recess": 0,
     "HolidayName": "九·一八事变纪念日",
+    "ShortName": "九一八",
     "HolidayAll": "九·一八事变纪念日",
     "DefaultEnabled": true
   },
@@ -492,6 +553,7 @@
     "Day": 20,
     "Recess": 0,
     "HolidayName": "国际爱牙日",
+    "ShortName": "爱牙日",
     "HolidayAll": "国际爱牙日",
     "DefaultEnabled": false
   },
@@ -500,6 +562,7 @@
     "Day": 21,
     "Recess": 0,
     "HolidayName": "国际和平日",
+    "ShortName": "和平日",
     "HolidayAll": "国际和平日",
     "DefaultEnabled": false
   },
@@ -508,6 +571,7 @@
     "Day": 22,
     "Recess": 0,
     "HolidayName": "世界无车日",
+    "ShortName": "无车日",
     "HolidayAll": "世界无车日",
     "DefaultEnabled": false
   },
@@ -516,6 +580,7 @@
     "Day": 27,
     "Recess": 0,
     "HolidayName": "世界旅游日",
+    "ShortName": "旅游日",
     "HolidayAll": "世界旅游日",
     "DefaultEnabled": false
   },
@@ -524,6 +589,7 @@
     "Day": 28,
     "Recess": 0,
     "HolidayName": "孔子诞辰",
+    "ShortName": "孔子诞辰",
     "HolidayAll": "孔子诞辰 国际聋人日",
     "DefaultEnabled": false
   },
@@ -532,6 +598,7 @@
     "Day": 1,
     "Recess": 1,
     "HolidayName": "国庆节",
+    "ShortName": "国庆节",
     "HolidayAll": "国庆节 国际音乐日",
     "DefaultEnabled": true
   },
@@ -540,6 +607,7 @@
     "Day": 4,
     "Recess": 0,
     "HolidayName": "世界动物日",
+    "ShortName": "动物日",
     "HolidayAll": "世界动物日",
     "DefaultEnabled": false
   },
@@ -548,6 +616,7 @@
     "Day": 9,
     "Recess": 0,
     "HolidayName": "世界邮政日",
+    "ShortName": "邮政日",
     "HolidayAll": "世界邮政日",
     "DefaultEnabled": false
   },
@@ -556,6 +625,7 @@
     "Day": 10,
     "Recess": 0,
     "HolidayName": "辛亥革命纪念日",
+    "ShortName": "辛亥革命",
     "HolidayAll": "辛亥革命纪念日",
     "DefaultEnabled": false
   },
@@ -564,6 +634,7 @@
     "Day": 13,
     "Recess": 0,
     "HolidayName": "中国少年先锋队诞辰日",
+    "ShortName": "建队日",
     "HolidayAll": "中国少年先锋队诞辰日 国际减轻自然灾害日",
     "DefaultEnabled": false
   },
@@ -572,6 +643,7 @@
     "Day": 14,
     "Recess": 0,
     "HolidayName": "世界标准日",
+    "ShortName": "标准日",
     "HolidayAll": "世界标准日",
     "DefaultEnabled": false
   },
@@ -580,6 +652,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "国际盲人节",
+    "ShortName": "盲人节",
     "HolidayAll": "国际盲人节",
     "DefaultEnabled": false
   },
@@ -588,6 +661,7 @@
     "Day": 16,
     "Recess": 0,
     "HolidayName": "世界粮食节",
+    "ShortName": "粮食节",
     "HolidayAll": "世界粮食节",
     "DefaultEnabled": false
   },
@@ -596,6 +670,7 @@
     "Day": 17,
     "Recess": 0,
     "HolidayName": "国际消除贫困日",
+    "ShortName": "扶贫日",
     "HolidayAll": "国际消除贫困日",
     "DefaultEnabled": false
   },
@@ -604,6 +679,7 @@
     "Day": 22,
     "Recess": 0,
     "HolidayName": "世界传统医药日",
+    "ShortName": "传统医药",
     "HolidayAll": "世界传统医药日",
     "DefaultEnabled": false
   },
@@ -612,6 +688,7 @@
     "Day": 24,
     "Recess": 0,
     "HolidayName": "联合国日",
+    "ShortName": "联合国日",
     "HolidayAll": "联合国日",
     "DefaultEnabled": false
   },
@@ -620,6 +697,7 @@
     "Day": 31,
     "Recess": 0,
     "HolidayName": "世界勤俭日",
+    "ShortName": "勤俭日",
     "HolidayAll": "世界勤俭日",
     "DefaultEnabled": false
   },
@@ -628,6 +706,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "万圣节",
+    "ShortName": "万圣节",
     "HolidayAll": "万圣节",
     "DefaultEnabled": true
   },
@@ -636,6 +715,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "记者节",
+    "ShortName": "记者节",
     "HolidayAll": "记者节",
     "DefaultEnabled": false
   },
@@ -644,6 +724,7 @@
     "Day": 10,
     "Recess": 0,
     "HolidayName": "世界青年节",
+    "ShortName": "世青节",
     "HolidayAll": "世界青年节",
     "DefaultEnabled": false
   },
@@ -652,6 +733,7 @@
     "Day": 11,
     "Recess": 0,
     "HolidayName": "光棍节",
+    "ShortName": "光棍节",
     "HolidayAll": "光棍节",
     "DefaultEnabled": false
   },
@@ -660,6 +742,7 @@
     "Day": 12,
     "Recess": 0,
     "HolidayName": "孙中山诞辰纪念日",
+    "ShortName": "孙中山诞",
     "HolidayAll": "孙中山诞辰纪念日",
     "DefaultEnabled": false
   },
@@ -668,6 +751,7 @@
     "Day": 14,
     "Recess": 0,
     "HolidayName": "联合国糖尿病日",
+    "ShortName": "糖尿病日",
     "HolidayAll": "联合国糖尿病日",
     "DefaultEnabled": false
   },
@@ -676,6 +760,7 @@
     "Day": 17,
     "Recess": 0,
     "HolidayName": "国际大学生节",
+    "ShortName": "大学生节",
     "HolidayAll": "国际大学生节",
     "DefaultEnabled": false
   },
@@ -684,6 +769,7 @@
     "Day": 21,
     "Recess": 0,
     "HolidayName": "世界问候日",
+    "ShortName": "问候日",
     "HolidayAll": "世界问候日",
     "DefaultEnabled": false
   },
@@ -692,6 +778,7 @@
     "Day": 1,
     "Recess": 0,
     "HolidayName": "世界艾滋病日",
+    "ShortName": "艾滋病日",
     "HolidayAll": "世界艾滋病日",
     "DefaultEnabled": false
   },
@@ -700,6 +787,7 @@
     "Day": 3,
     "Recess": 0,
     "HolidayName": "国际残疾人日",
+    "ShortName": "残疾人日",
     "HolidayAll": "国际残疾人日",
     "DefaultEnabled": false
   },
@@ -708,6 +796,7 @@
     "Day": 9,
     "Recess": 0,
     "HolidayName": "一二·九运动纪念日",
+    "ShortName": "一二九",
     "HolidayAll": "一二·九运动纪念日 世界足球日",
     "DefaultEnabled": false
   },
@@ -716,6 +805,7 @@
     "Day": 10,
     "Recess": 0,
     "HolidayName": "世界人权日",
+    "ShortName": "人权日",
     "HolidayAll": "世界人权日",
     "DefaultEnabled": false
   },
@@ -724,6 +814,7 @@
     "Day": 12,
     "Recess": 0,
     "HolidayName": "西安事变纪念日",
+    "ShortName": "西安事变",
     "HolidayAll": "西安事变纪念日",
     "DefaultEnabled": false
   },
@@ -732,6 +823,7 @@
     "Day": 13,
     "Recess": 0,
     "HolidayName": "南京大屠杀死难者国家公祭日",
+    "ShortName": "国家公祭",
     "HolidayAll": "南京大屠杀死难者国家公祭日",
     "DefaultEnabled": true
   },
@@ -740,6 +832,7 @@
     "Day": 20,
     "Recess": 0,
     "HolidayName": "澳门回归日",
+    "ShortName": "澳门回归",
     "HolidayAll": "澳门回归日",
     "DefaultEnabled": false
   },
@@ -748,6 +841,7 @@
     "Day": 21,
     "Recess": 0,
     "HolidayName": "国际篮球日",
+    "ShortName": "篮球日",
     "HolidayAll": "国际篮球日",
     "DefaultEnabled": false
   },
@@ -756,6 +850,7 @@
     "Day": 24,
     "Recess": 0,
     "HolidayName": "平安夜",
+    "ShortName": "平安夜",
     "HolidayAll": "平安夜",
     "DefaultEnabled": true
   },
@@ -764,6 +859,7 @@
     "Day": 25,
     "Recess": 0,
     "HolidayName": "圣诞节",
+    "ShortName": "圣诞节",
     "HolidayAll": "圣诞节",
     "DefaultEnabled": true
   },
@@ -772,6 +868,7 @@
     "Day": 26,
     "Recess": 0,
     "HolidayName": "毛主席诞辰纪念",
+    "ShortName": "毛主席诞",
     "HolidayAll": "毛主席诞辰纪念",
     "DefaultEnabled": false
   }

@@ -5,6 +5,7 @@ export interface SolarOrLunarHolidayRule {
   Day: number;
   Recess: number;
   HolidayName: string;
+  ShortName?: string;
   HolidayAll: string;
   DefaultEnabled: boolean;
 }
@@ -14,6 +15,7 @@ export interface WeekHolidayRule {
   WeekAtMonth: number;
   WeekDay: number;
   HolidayName: string;
+  ShortName?: string;
   DefaultEnabled: boolean;
 }
 

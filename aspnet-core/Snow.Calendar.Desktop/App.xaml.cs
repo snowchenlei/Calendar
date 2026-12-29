@@ -41,7 +41,7 @@ public partial class App : Application
         IHolidayHelper holidayHelper = new HolidayHelper(resource, dayHelper);
         Constellation constellation = new Constellation();
         ICalendarService calendarService = new CalendarService(holidayHelper, constellation);
-        CalendarGridService gridService = new CalendarGridService(calendarService, _customHolidayService, resource);
+        CalendarGridService gridService = new CalendarGridService(calendarService, holidayHelper, _customHolidayService);
 
         _mainWindow = new MainWindow(gridService, _settingsService, _customHolidayService, resource);
         _mainWindow.SettingsRequested += OpenSettingsWindow;

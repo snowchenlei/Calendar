@@ -4,68 +4,105 @@ using System.Runtime.CompilerServices;
 namespace Snow.Calendar.Desktop.Models;
 
 /// <summary>
-/// 设置窗口「副标题」展开面板中的单个节日勾选行模型。
+/// 设置窗口「副标题」档位展开列表中的单条节日排序行模型。
 /// </summary>
 public sealed class HolidayOptionRow : INotifyPropertyChanged
 {
-    private bool _isEnabled;
+    private int _priority;
+    private bool _canMoveUp;
+    private bool _canMoveDown;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public HolidayOptionRow(
-        SubtitleKind categoryKind,
+        SubtitleKind tierKind,
         string name,
         string dateHint,
-        bool defaultEnabled,
-        bool isEnabled)
+        string filterTagLabel,
+        int index,
+        int totalCount)
     {
-        CategoryKind = categoryKind;
+        TierKind = tierKind;
         Name = name;
         DateHint = dateHint;
-        DefaultEnabled = defaultEnabled;
-        _isEnabled = isEnabled;
+        FilterTagLabel = filterTagLabel;
+        UpdateOrder(index, totalCount);
     }
 
-    public SubtitleKind CategoryKind { get; }
-
-    public bool DefaultEnabled { get; }
-
-    public string CategoryTitle => CategoryKind switch
-    {
-        SubtitleKind.LunarHoliday => "农历节日",
-        SubtitleKind.SolarHoliday => "公历节日",
-        SubtitleKind.WeekHoliday => "周次节日",
-        _ => CategoryKind.ToString()
-    };
+    public SubtitleKind TierKind { get; }
 
     public string Name { get; }
 
     public string DateHint { get; }
 
-    public string CategoryAndDateHint => string.IsNullOrEmpty(DateHint)
-        ? CategoryTitle
-        : $"{CategoryTitle} · {DateHint}";
+    public string FilterTagLabel { get; }
 
-    public bool IsEnabled
+    public string MetaHint => string.IsNullOrEmpty(DateHint)
+        ? FilterTagLabel
+        : string.IsNullOrEmpty(FilterTagLabel)
+            ? DateHint
+            : $"{FilterTagLabel} · {DateHint}";
+
+    public string SwitchTierLabel => TierKind == SubtitleKind.ImportantHoliday ? "降为普通" : "设为重要";
+
+    public string SwitchTierTooltip => TierKind == SubtitleKind.ImportantHoliday
+        ? "移入「普通节日」档位"
+        : "提升到「重要节日」档位";
+
+    public int Priority
     {
-        get => _isEnabled;
-        set
+        get => _priority;
+        private set
         {
-            if (_isEnabled == value)
+            if (_priority == value)
             {
                 return;
             }
 
-            _isEnabled = value;
+            _priority = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(IsChecked));
-            OnPropertyChanged(nameof(ContentOpacity));
+            OnPropertyChanged(nameof(PriorityText));
         }
     }
 
-    public bool? IsChecked => IsEnabled;
+    public string PriorityText => Priority.ToString();
 
-    public double ContentOpacity => IsEnabled ? 1.0 : 0.52;
+    public bool CanMoveUp
+    {
+        get => _canMoveUp;
+        private set
+        {
+            if (_canMoveUp == value)
+            {
+                return;
+            }
+
+            _canMoveUp = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool CanMoveDown
+    {
+        get => _canMoveDown;
+        private set
+        {
+            if (_canMoveDown == value)
+            {
+                return;
+            }
+
+            _canMoveDown = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public void UpdateOrder(int index, int totalCount)
+    {
+        Priority = index + 1;
+        CanMoveUp = index > 0;
+        CanMoveDown = index >= 0 && index < totalCount - 1;
+    }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
     {

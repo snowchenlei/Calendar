@@ -24,6 +24,11 @@ namespace Snow.Calendar.Common.Service
         KeyValuePair<string, string> GetSolarHoliday(DateTime solarDate);
 
         /// <summary>
+        /// 按公历日计算的节日简写
+        /// </summary>
+        string GetSolarHolidayShortName(DateTime solarDate);
+
+        /// <summary>
         /// 计算中国农历节日
         /// </summary>
         KeyValuePair<string, string> GetLunarHoliday(ChineseCalendarInfo chineseCalendarInfo);
@@ -34,9 +39,19 @@ namespace Snow.Calendar.Common.Service
         KeyValuePair<string, string> GetLunarHoliday(LunarDay lunarDay);
 
         /// <summary>
+        /// 计算中国农历节日简写（复用已构造的 LunarDay）
+        /// </summary>
+        string GetLunarHolidayShortName(LunarDay lunarDay);
+
+        /// <summary>
         /// 按某月第几周第几日计算的节日
         /// </summary>
         string GetWeekDayHoliday(DateTime solarDate);
+
+        /// <summary>
+        /// 按某月第几周第几日计算的节日简写
+        /// </summary>
+        string GetWeekDayHolidayShortName(DateTime solarDate);
     }
 
     /// <summary>
@@ -90,6 +105,16 @@ namespace Snow.Calendar.Common.Service
         }
 
         /// <summary>
+        /// 按公历日计算的节日简写
+        /// </summary>
+        public string GetSolarHolidayShortName(DateTime solarDate)
+        {
+            SolarHoliday? matched = _resource.SolarHoliday
+                .FirstOrDefault(s => s.Month == solarDate.Month && s.Day == solarDate.Day);
+            return ResolveShortName(matched?.ShortName, matched?.HolidayName);
+        }
+
+        /// <summary>
         /// 计算中国农历节日
         /// </summary>
         public KeyValuePair<string, string> GetLunarHoliday(ChineseCalendarInfo chineseCalendarInfo)
@@ -124,6 +149,30 @@ namespace Snow.Calendar.Common.Service
         }
 
         /// <summary>
+        /// 计算中国农历节日简写（优先本地配置，未命中时使用 tyme4net 内置传统节日含除夕）
+        /// </summary>
+        public string GetLunarHolidayShortName(LunarDay lunarDay)
+        {
+            LunarMonth lunarMonth = lunarDay.LunarMonth;
+            if (!lunarMonth.IsLeap)
+            {
+                LunarHoliday? configured = _resource.LunarHoliday
+                    .FirstOrDefault(l => l.Month == lunarMonth.Month && l.Day == lunarDay.Day);
+                if (configured != null)
+                {
+                    return ResolveShortName(configured.ShortName, configured.HolidayName);
+                }
+
+                LunarFestival? festival = lunarDay.Festival;
+                if (festival != null)
+                {
+                    return festival.GetName();
+                }
+            }
+            return string.Empty;
+        }
+
+        /// <summary>
         /// 按某月第几周第几日计算的节日
         /// </summary>
         public string GetWeekDayHoliday(DateTime solarDate)
@@ -138,6 +187,30 @@ namespace Snow.Calendar.Common.Service
                 }
             }
             return tempStr;
+        }
+
+        /// <summary>
+        /// 按某月第几周第几日计算的节日简写
+        /// </summary>
+        public string GetWeekDayHolidayShortName(DateTime solarDate)
+        {
+            foreach (WeekHoliday wh in _resource.WeekHoliday)
+            {
+                if (_dayHelper.CompareWeekDayHoliday(solarDate, wh.Month, wh.WeekAtMonth, wh.WeekDay))
+                {
+                    return ResolveShortName(wh.ShortName, wh.HolidayName);
+                }
+            }
+            return string.Empty;
+        }
+
+        private static string ResolveShortName(string? shortName, string? fullName)
+        {
+            if (!string.IsNullOrWhiteSpace(shortName))
+            {
+                return shortName.Trim();
+            }
+            return fullName?.Trim() ?? string.Empty;
         }
 
         /// <summary>

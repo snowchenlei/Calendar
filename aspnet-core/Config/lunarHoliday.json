@@ -4,6 +4,7 @@
     "Day": 1,
     "Recess": 1,
     "HolidayName": "春节",
+    "ShortName": "春节",
     "HolidayAll": "春节",
     "DefaultEnabled": true
   },
@@ -12,6 +13,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "元宵节",
+    "ShortName": "元宵节",
     "HolidayAll": "元宵节",
     "DefaultEnabled": true
   },
@@ -20,6 +22,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "浴佛节",
+    "ShortName": "浴佛节",
     "HolidayAll": "浴佛节",
     "DefaultEnabled": false
   },
@@ -28,6 +31,7 @@
     "Day": 5,
     "Recess": 0,
     "HolidayName": "端午节",
+    "ShortName": "端午节",
     "HolidayAll": "端午节",
     "DefaultEnabled": true
   },
@@ -36,6 +40,7 @@
     "Day": 7,
     "Recess": 0,
     "HolidayName": "七夕情人节",
+    "ShortName": "七夕节",
     "HolidayAll": "七夕情人节",
     "DefaultEnabled": true
   },
@@ -44,6 +49,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "中元节",
+    "ShortName": "中元节",
     "HolidayAll": "中元节 盂兰盆节",
     "DefaultEnabled": true
   },
@@ -52,6 +58,7 @@
     "Day": 15,
     "Recess": 0,
     "HolidayName": "中秋节",
+    "ShortName": "中秋节",
     "HolidayAll": "中秋节",
     "DefaultEnabled": true
   },
@@ -60,6 +67,7 @@
     "Day": 9,
     "Recess": 0,
     "HolidayName": "重阳节",
+    "ShortName": "重阳节",
     "HolidayAll": "重阳节",
     "DefaultEnabled": true
   },
@@ -68,6 +76,7 @@
     "Day": 8,
     "Recess": 0,
     "HolidayName": "腊八节",
+    "ShortName": "腊八节",
     "HolidayAll": "腊八节",
     "DefaultEnabled": true
   },
@@ -76,6 +85,7 @@
     "Day": 23,
     "Recess": 0,
     "HolidayName": "北方小年(扫房)",
+    "ShortName": "北方小年",
     "HolidayAll": "北方小年(扫房)",
     "DefaultEnabled": true
   },
@@ -84,6 +94,7 @@
     "Day": 24,
     "Recess": 0,
     "HolidayName": "南方小年(掸尘)",
+    "ShortName": "南方小年",
     "HolidayAll": "南方小年(掸尘)",
     "DefaultEnabled": true
   }

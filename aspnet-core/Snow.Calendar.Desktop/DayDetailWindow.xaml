@@ -188,7 +188,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 文化节日（无匹配节日时隐藏） -->
+                <!-- 文化节日与距下一重要节日倒计时（两者均无时隐藏） -->
                 <Border
                     x:Name="DetailHolidaysCard"
                     Padding="10,8"
@@ -207,7 +207,14 @@
                             FontSize="12"
                             FontWeight="Medium"
                             Foreground="{ThemeResource CalendarSpecialSubtitleBrush}"
-                            TextWrapping="Wrap" />
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="DetailNextHolidayText"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
                     </StackPanel>
                 </Border>
 

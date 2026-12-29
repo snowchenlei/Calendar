@@ -78,13 +78,28 @@ public sealed partial class DayDetailWindow : Window
         if (detail.HasHolidays)
         {
             DetailHolidaysText.Text = string.Join(" · ", detail.Holidays);
-            DetailHolidaysCard.Visibility = Visibility.Visible;
+            DetailHolidaysText.Visibility = Visibility.Visible;
         }
         else
         {
             DetailHolidaysText.Text = string.Empty;
-            DetailHolidaysCard.Visibility = Visibility.Collapsed;
+            DetailHolidaysText.Visibility = Visibility.Collapsed;
         }
+
+        if (detail.HasNextHoliday)
+        {
+            DetailNextHolidayText.Text = detail.NextHolidaySummary;
+            DetailNextHolidayText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DetailNextHolidayText.Text = string.Empty;
+            DetailNextHolidayText.Visibility = Visibility.Collapsed;
+        }
+
+        DetailHolidaysCard.Visibility = detail.HasHolidays || detail.HasNextHoliday
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         DetailSolarTermText.Text = detail.SolarTermSummary;
     }

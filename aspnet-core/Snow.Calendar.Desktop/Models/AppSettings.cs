@@ -27,16 +27,14 @@ public enum WeekendRestBadgeMode
 }
 
 /// <summary>
-/// 日期单元下方单行副标题的内容类别。
+/// 日期单元下方单行副标题的优先级项类别。
 /// </summary>
 public enum SubtitleKind
 {
+    CustomHoliday,
+    ImportantHoliday,
     SolarTerm,
-    LunarHoliday,
-    SolarHoliday,
-    WeekHoliday,
-    LunarDate,
-    CustomHoliday
+    NormalHoliday
 }
 
 /// <summary>
@@ -68,11 +66,56 @@ public sealed class AppSettings
     public static readonly SubtitleKind[] DefaultSubtitleOrder =
     [
         SubtitleKind.CustomHoliday,
+        SubtitleKind.ImportantHoliday,
         SubtitleKind.SolarTerm,
-        SubtitleKind.LunarHoliday,
-        SubtitleKind.SolarHoliday,
-        SubtitleKind.WeekHoliday,
-        SubtitleKind.LunarDate
+        SubtitleKind.NormalHoliday
+    ];
+
+    /// <summary>
+    /// 默认归入「重要节日」档位的内置节日（列表顺序即同日冲突时的显示优先级）。
+    /// </summary>
+    public static readonly string[] DefaultImportantHolidays =
+    [
+        "春节",
+        "除夕",
+        "国庆节",
+        "中秋节",
+        "端午节",
+        "元旦",
+        "五一国际劳动节",
+        "元宵节",
+        "重阳节",
+        "七夕情人节"
+    ];
+
+    /// <summary>
+    /// 默认归入「普通节日」档位的内置节日（列表顺序即同日冲突时的显示优先级）。
+    /// </summary>
+    public static readonly string[] DefaultNormalHolidays =
+    [
+        "中元节",
+        "腊八节",
+        "北方小年(扫房)",
+        "南方小年(掸尘)",
+        "情人节",
+        "三八妇女节",
+        "植树节",
+        "消费者权益日",
+        "愚人节",
+        "五四青年节",
+        "母亲节",
+        "国际儿童节",
+        "父亲节",
+        "建党节",
+        "建军节",
+        "中国人民抗日战争胜利纪念日",
+        "教师节",
+        "九·一八事变纪念日",
+        "万圣节",
+        "感恩节",
+        "南京大屠杀死难者国家公祭日",
+        "平安夜",
+        "圣诞节"
     ];
 
     public WeekStartDay FirstDayOfWeek { get; set; } = WeekStartDay.Monday;
@@ -109,13 +152,21 @@ public sealed class AppSettings
 
     public int? DesktopWidgetY { get; set; }
 
+    public int? SettingsWindowWidth { get; set; }
+
+    public int? SettingsWindowHeight { get; set; }
+
     public List<SubtitleItemSetting> SubtitleItems { get; set; } = CreateDefaultSubtitleItems();
 
     /// <summary>
-    /// 按副标题类别记录用户手动操作过的节日显隐覆盖（true = 强制显示，false = 强制隐藏）；
-    /// 未记录的节日自动跟随系统默认配置（DefaultEnabled）。
+    /// 「重要节日」档位中已启用的内置节日（列表顺序即同日冲突时的显示优先级）。
     /// </summary>
-    public Dictionary<SubtitleKind, Dictionary<string, bool>> HolidayOverrides { get; set; } = [];
+    public List<string> ImportantHolidays { get; set; } = CreateDefaultImportantHolidays();
+
+    /// <summary>
+    /// 「普通节日」档位中已启用的内置节日（列表顺序即同日冲突时的显示优先级）。
+    /// </summary>
+    public List<string> NormalHolidays { get; set; } = CreateDefaultNormalHolidays();
 
     public static AppSettings CreateDefault() => new();
 
@@ -123,6 +174,10 @@ public sealed class AppSettings
         DefaultSubtitleOrder
             .Select(kind => new SubtitleItemSetting { Kind = kind, Enabled = true })
             .ToList();
+
+    public static List<string> CreateDefaultImportantHolidays() => [.. DefaultImportantHolidays];
+
+    public static List<string> CreateDefaultNormalHolidays() => [.. DefaultNormalHolidays];
 
     public static List<SubtitleItemSetting> NormalizeSubtitleItems(IEnumerable<SubtitleItemSetting>? items)
     {
@@ -156,7 +211,6 @@ public sealed class AppSettings
                     Enabled = true
                 };
 
-                // 升级旧配置时，将新增的「自定义节日」默认插入最高优先级，避免被农历日期完全遮挡。
                 if (defaultKind == SubtitleKind.CustomHoliday)
                 {
                     normalized.Insert(0, missingItem);
@@ -171,112 +225,147 @@ public sealed class AppSettings
         return normalized;
     }
 
-    public static Dictionary<SubtitleKind, Dictionary<string, bool>> NormalizeHolidayOverrides(
-        IDictionary<SubtitleKind, Dictionary<string, bool>>? source)
+    public static (List<string> Important, List<string> Normal) NormalizeHolidayTiers(
+        IEnumerable<string>? importantSource,
+        IEnumerable<string>? normalSource)
     {
-        Dictionary<SubtitleKind, Dictionary<string, bool>> normalized = [];
-        if (source is null)
-        {
-            return normalized;
-        }
+        List<string> important = [];
+        List<string> normal = [];
+        HashSet<string> seen = new(StringComparer.Ordinal);
 
-        foreach ((SubtitleKind kind, Dictionary<string, bool>? entries) in source)
+        if (importantSource is not null)
         {
-            if (!Enum.IsDefined(kind) || entries is null || entries.Count == 0)
+            foreach (string? raw in importantSource)
             {
-                continue;
-            }
-
-            Dictionary<string, bool> cleaned = new(StringComparer.Ordinal);
-            foreach ((string rawName, bool enabled) in entries.OrderBy(pair => pair.Key?.Trim(), StringComparer.Ordinal))
-            {
-                if (string.IsNullOrWhiteSpace(rawName))
+                string trimmed = raw?.Trim() ?? string.Empty;
+                if (!string.IsNullOrEmpty(trimmed) && seen.Add(trimmed))
                 {
-                    continue;
+                    important.Add(trimmed);
                 }
-
-                cleaned[rawName.Trim()] = enabled;
-            }
-
-            if (cleaned.Count > 0)
-            {
-                normalized[kind] = cleaned;
             }
         }
 
-        return normalized;
+        if (normalSource is not null)
+        {
+            foreach (string? raw in normalSource)
+            {
+                string trimmed = raw?.Trim() ?? string.Empty;
+                if (!string.IsNullOrEmpty(trimmed) && seen.Add(trimmed))
+                {
+                    normal.Add(trimmed);
+                }
+            }
+        }
+
+        return (important, normal);
     }
 
-    public static bool AreHolidayOverridesEqual(
-        IDictionary<SubtitleKind, Dictionary<string, bool>>? left,
-        IDictionary<SubtitleKind, Dictionary<string, bool>>? right)
+    public static bool AreSubtitleItemsEqual(
+        IEnumerable<SubtitleItemSetting>? left,
+        IEnumerable<SubtitleItemSetting>? right)
     {
-        Dictionary<SubtitleKind, Dictionary<string, bool>> leftNormalized = NormalizeHolidayOverrides(left);
-        Dictionary<SubtitleKind, Dictionary<string, bool>> rightNormalized = NormalizeHolidayOverrides(right);
+        List<SubtitleItemSetting> leftNormalized = NormalizeSubtitleItems(left);
+        List<SubtitleItemSetting> rightNormalized = NormalizeSubtitleItems(right);
         if (leftNormalized.Count != rightNormalized.Count)
         {
             return false;
         }
 
-        foreach ((SubtitleKind kind, Dictionary<string, bool> leftEntries) in leftNormalized)
+        for (int i = 0; i < leftNormalized.Count; i++)
         {
-            if (!rightNormalized.TryGetValue(kind, out Dictionary<string, bool>? rightEntries)
-                || leftEntries.Count != rightEntries.Count)
+            if (!leftNormalized[i].ValueEquals(rightNormalized[i]))
             {
                 return false;
-            }
-
-            foreach ((string name, bool leftEnabled) in leftEntries)
-            {
-                if (!rightEntries.TryGetValue(name, out bool rightEnabled) || leftEnabled != rightEnabled)
-                {
-                    return false;
-                }
             }
         }
 
         return true;
     }
 
-    public bool IsHolidayEnabled(SubtitleKind kind, string? holidayName, bool defaultEnabled = true)
+    public static bool AreHolidayTiersEqual(
+        IEnumerable<string>? leftImportant,
+        IEnumerable<string>? leftNormal,
+        IEnumerable<string>? rightImportant,
+        IEnumerable<string>? rightNormal)
+    {
+        (List<string> lImp, List<string> lNorm) = NormalizeHolidayTiers(leftImportant, leftNormal);
+        (List<string> rImp, List<string> rNorm) = NormalizeHolidayTiers(rightImportant, rightNormal);
+        return lImp.SequenceEqual(rImp, StringComparer.Ordinal)
+            && lNorm.SequenceEqual(rNorm, StringComparer.Ordinal);
+    }
+
+    public HolidayTier GetHolidayTier(string? holidayName)
     {
         if (string.IsNullOrWhiteSpace(holidayName))
         {
-            return false;
+            return HolidayTier.Hidden;
         }
 
         string trimmed = holidayName.Trim();
-        if (HolidayOverrides.TryGetValue(kind, out Dictionary<string, bool>? overrides)
-            && overrides.TryGetValue(trimmed, out bool userEnabled))
+        if (ImportantHolidays.Contains(trimmed, StringComparer.Ordinal))
         {
-            return userEnabled;
+            return HolidayTier.Important;
         }
 
-        return defaultEnabled;
+        if (NormalHolidays.Contains(trimmed, StringComparer.Ordinal))
+        {
+            return HolidayTier.Normal;
+        }
+
+        return HolidayTier.Hidden;
     }
 
-    public AppSettings Clone() => new()
+    public void SetHolidayTier(string holidayName, HolidayTier targetTier)
     {
-        FirstDayOfWeek = FirstDayOfWeek,
-        ShowAdjacentMonthDays = ShowAdjacentMonthDays,
-        ShowHolidayAdjustments = ShowHolidayAdjustments,
-        ShowWeekNumbers = ShowWeekNumbers,
-        WeekendRestBadgeMode = WeekendRestBadgeMode,
-        AutoCloseOnFocusLost = AutoCloseOnFocusLost,
-        AutoCheckUpdates = AutoCheckUpdates,
-        AutoSyncHolidays = AutoSyncHolidays,
-        IsDayDetailExpanded = IsDayDetailExpanded,
-        ThemeMode = ThemeMode,
-        DesktopWidgetEnabled = DesktopWidgetEnabled,
-        DesktopWidgetLocked = DesktopWidgetLocked,
-        DesktopWidgetAlwaysOnTop = DesktopWidgetAlwaysOnTop,
-        DesktopWidgetClickThrough = DesktopWidgetClickThrough,
-        DesktopWidgetOpacity = Math.Clamp(DesktopWidgetOpacity, 30, 100),
-        DesktopWidgetX = DesktopWidgetX,
-        DesktopWidgetY = DesktopWidgetY,
-        SubtitleItems = NormalizeSubtitleItems(SubtitleItems),
-        HolidayOverrides = NormalizeHolidayOverrides(HolidayOverrides)
-    };
+        string trimmed = holidayName?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return;
+        }
+
+        ImportantHolidays.RemoveAll(name => string.Equals(name, trimmed, StringComparison.Ordinal));
+        NormalHolidays.RemoveAll(name => string.Equals(name, trimmed, StringComparison.Ordinal));
+
+        switch (targetTier)
+        {
+            case HolidayTier.Important:
+                ImportantHolidays.Add(trimmed);
+                break;
+            case HolidayTier.Normal:
+                NormalHolidays.Add(trimmed);
+                break;
+        }
+    }
+
+    public AppSettings Clone()
+    {
+        (List<string> important, List<string> normal) = NormalizeHolidayTiers(ImportantHolidays, NormalHolidays);
+        return new AppSettings
+        {
+            FirstDayOfWeek = FirstDayOfWeek,
+            ShowAdjacentMonthDays = ShowAdjacentMonthDays,
+            ShowHolidayAdjustments = ShowHolidayAdjustments,
+            ShowWeekNumbers = ShowWeekNumbers,
+            WeekendRestBadgeMode = WeekendRestBadgeMode,
+            AutoCloseOnFocusLost = AutoCloseOnFocusLost,
+            AutoCheckUpdates = AutoCheckUpdates,
+            AutoSyncHolidays = AutoSyncHolidays,
+            IsDayDetailExpanded = IsDayDetailExpanded,
+            ThemeMode = ThemeMode,
+            DesktopWidgetEnabled = DesktopWidgetEnabled,
+            DesktopWidgetLocked = DesktopWidgetLocked,
+            DesktopWidgetAlwaysOnTop = DesktopWidgetAlwaysOnTop,
+            DesktopWidgetClickThrough = DesktopWidgetClickThrough,
+            DesktopWidgetOpacity = Math.Clamp(DesktopWidgetOpacity, 30, 100),
+            DesktopWidgetX = DesktopWidgetX,
+            DesktopWidgetY = DesktopWidgetY,
+            SettingsWindowWidth = SettingsWindowWidth,
+            SettingsWindowHeight = SettingsWindowHeight,
+            SubtitleItems = NormalizeSubtitleItems(SubtitleItems),
+            ImportantHolidays = important,
+            NormalHolidays = normal
+        };
+    }
 
     public bool ValueEquals(AppSettings? other)
     {
@@ -297,27 +386,15 @@ public sealed class AppSettings
             || DesktopWidgetClickThrough != other.DesktopWidgetClickThrough
             || Math.Clamp(DesktopWidgetOpacity, 30, 100) != Math.Clamp(other.DesktopWidgetOpacity, 30, 100)
             || DesktopWidgetX != other.DesktopWidgetX
-            || DesktopWidgetY != other.DesktopWidgetY)
+            || DesktopWidgetY != other.DesktopWidgetY
+            || SettingsWindowWidth != other.SettingsWindowWidth
+            || SettingsWindowHeight != other.SettingsWindowHeight)
         {
             return false;
         }
 
-        List<SubtitleItemSetting> leftItems = NormalizeSubtitleItems(SubtitleItems);
-        List<SubtitleItemSetting> rightItems = NormalizeSubtitleItems(other.SubtitleItems);
-        if (leftItems.Count != rightItems.Count)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < leftItems.Count; i++)
-        {
-            if (!leftItems[i].ValueEquals(rightItems[i]))
-            {
-                return false;
-            }
-        }
-
-        return AreHolidayOverridesEqual(HolidayOverrides, other.HolidayOverrides);
+        return AreSubtitleItemsEqual(SubtitleItems, other.SubtitleItems)
+            && AreHolidayTiersEqual(ImportantHolidays, NormalHolidays, other.ImportantHolidays, other.NormalHolidays);
     }
 
     public bool IsDefault() => ValueEquals(CreateDefault());

@@ -408,8 +408,12 @@ public sealed partial class DesktopWidgetWindow : Window
                 || updated.ShowAdjacentMonthDays != previous.ShowAdjacentMonthDays
                 || updated.ShowHolidayAdjustments != previous.ShowHolidayAdjustments
                 || updated.WeekendRestBadgeMode != previous.WeekendRestBadgeMode
-                || !AreSubtitleItemsEqual(previous.SubtitleItems, updated.SubtitleItems)
-                || !AppSettings.AreHolidayOverridesEqual(previous.HolidayOverrides, updated.HolidayOverrides);
+                || !AppSettings.AreSubtitleItemsEqual(previous.SubtitleItems, updated.SubtitleItems)
+                || !AppSettings.AreHolidayTiersEqual(
+                    previous.ImportantHolidays,
+                    previous.NormalHolidays,
+                    updated.ImportantHolidays,
+                    updated.NormalHolidays);
             bool windowStyleOrOpacityChanged = updated.DesktopWidgetClickThrough != previous.DesktopWidgetClickThrough
                 || Math.Clamp(updated.DesktopWidgetOpacity, 30, 100) != Math.Clamp(previous.DesktopWidgetOpacity, 30, 100);
             bool enabledChanged = updated.DesktopWidgetEnabled != previous.DesktopWidgetEnabled;
@@ -509,28 +513,6 @@ public sealed partial class DesktopWidgetWindow : Window
         UnpinnedIcon.Visibility = isAlwaysOnTop ? Visibility.Collapsed : Visibility.Visible;
         PinnedIcon.Visibility = isAlwaysOnTop ? Visibility.Visible : Visibility.Collapsed;
         ToolTipService.SetToolTip(PinButton, isAlwaysOnTop ? "已始终在最前（点击取消置顶）" : "始终在最前");
-    }
-
-    private static bool AreSubtitleItemsEqual(
-        IEnumerable<SubtitleItemSetting> left,
-        IEnumerable<SubtitleItemSetting> right)
-    {
-        List<SubtitleItemSetting> leftNormalized = AppSettings.NormalizeSubtitleItems(left);
-        List<SubtitleItemSetting> rightNormalized = AppSettings.NormalizeSubtitleItems(right);
-        if (leftNormalized.Count != rightNormalized.Count)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < leftNormalized.Count; i++)
-        {
-            if (!leftNormalized[i].ValueEquals(rightNormalized[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private void SyncVisibilityAndPlacement(bool repositionFromSettings)
