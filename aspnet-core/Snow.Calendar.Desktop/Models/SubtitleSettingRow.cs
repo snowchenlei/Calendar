@@ -75,12 +75,18 @@ public sealed class SubtitleSettingRow : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(ExpandedVisibility));
             OnPropertyChanged(nameof(ExpandChevronGlyph));
+            OnPropertyChanged(nameof(ExpandButtonText));
+            OnPropertyChanged(nameof(ExpandButtonTooltip));
         }
     }
 
     public Visibility ExpandedVisibility => IsHolidayTier && IsExpanded ? Visibility.Visible : Visibility.Collapsed;
 
     public string ExpandChevronGlyph => IsExpanded ? "\uE70E" : "\uE70D";
+
+    public string ExpandButtonText => IsExpanded ? "收起" : "展开";
+
+    public string ExpandButtonTooltip => IsExpanded ? "收起档位内节日" : "展开档位内节日";
 
     public bool IsEnabled
     {
